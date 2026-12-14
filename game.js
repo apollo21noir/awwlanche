@@ -39,11 +39,18 @@
   const GRAB_RELEASE_GRACE = 0.085; // seconds needed to un-tuck before landing cleanly
   const GRAB_SPIN_MULT = 1.18;      // tighter tuck speeds up backflip rotation (harder to time!)
 
+  // Variety Combo & Stale Trick decay constants
+  const COMBO_DURATION = 6.2;       // seconds on snow to chain next trick (paused while airborne)
+  const MAX_COMBO_MULT = 5;         // max combo multiplier (X1..X5)
+  const RECENT_TRICK_WINDOW = 3;    // number of recent tricks checked for repetition decay
+
   // LocalStorage key
   const HIGHSCORE_KEY = 'lavina_snowboard_highscore_v1';
 
-  // UI Mute button hitbox in 320x180 virtual pixels
+  // UI button hitboxes in 320x180 virtual pixels
   const MUTE_BTN = { x: WIDTH - 20, y: 5, w: 15, h: 13 };
+  const TRACK_BTN = { x: WIDTH - 103, y: 5, w: 80, h: 13 };
+  let trackFlashTimer = 0;
 
   // Game States
   const STATE = {
@@ -58,6 +65,10 @@
   ctx.imageSmoothingEnabled = false;
 
   const audio = new global.AudioEngine();
+
+  function pickQuote(category, fallback) {
+    return (global.Quotes && global.Quotes.pick) ? global.Quotes.pick(category, fallback) : fallback;
+  }
 
   // --- Utility Helpers ---
   function clamp(v, min, max) {
@@ -215,7 +226,13 @@
     airGrabs: [],
     airGrabLastName: '',
     airGrabHoldTotal: 0,
-    combo: 0,
+    // Variety combo & anti-spam state
+    comboMult: 1,
+    comboTimer: 0,
+    recentTricks: [],
+    lastTrickKey: '',
+    sameTrickStreak: 0,
+    lastStaleLevel: 0,
     boostTimer: 0,
     stumbleTimer: 0,
     animTimer: 0,
@@ -230,6 +247,7 @@
   let totalScore = 0;
   let flipsLanded = 0;
   let grabsLanded = 0;
+  let maxCombo = 1;
   let coinsCollected = 0;
 
   // Avalanche threat: 0.0 (safe at far left edge) -> 1.0 (engulfs player -> Game Over)
@@ -289,7 +307,12 @@
     player.airGrabs = [];
     player.airGrabLastName = '';
     player.airGrabHoldTotal = 0;
-    player.combo = 0;
+    player.comboMult = 1;
+    player.comboTimer = 0;
+    player.recentTricks = [];
+    player.lastTrickKey = '';
+    player.sameTrickStreak = 0;
+    player.lastStaleLevel = 0;
     player.boostTimer = 0;
     player.stumbleTimer = 0;
     player.animTimer = 0;
@@ -301,6 +324,7 @@
     totalScore = 0;
     flipsLanded = 0;
     grabsLanded = 0;
+    maxCombo = 1;
     coinsCollected = 0;
     newRecordFlag = false;
     gameOverReason = '';
@@ -330,6 +354,7 @@
 
   function startGame() {
     audio.unlock();
+    if (global.Quotes && global.Quotes.reload) global.Quotes.reload();
     resetWorld(false);
     gameState = STATE.PLAYING;
     input.justPressed = false;
@@ -651,6 +676,9 @@
     if (cam.shakeTime > 0) {
       cam.shakeTime = Math.max(0, cam.shakeTime - dt);
     }
+    if (trackFlashTimer > 0) {
+      trackFlashTimer = Math.max(0, trackFlashTimer - dt);
+    }
 
     // Update particles & popups even on Game Over for smooth wipeout polish
     updateParticles(dt);
@@ -773,6 +801,15 @@
 
       // Clean riding slowly pushes the avalanche back
       avalancheThreat = Math.max(0.05, avalancheThreat - 0.036 * dt);
+
+      // Drain combo chain timer only while riding on snow (paused while airborne)
+      if (player.comboTimer > 0) {
+        player.comboTimer = Math.max(0, player.comboTimer - dt);
+        if (player.comboTimer === 0) {
+          player.comboMult = 1;
+          player.lastStaleLevel = 0;
+        }
+      }
     } else {
       // Airborne physics
       player.airTime += dt;
@@ -908,7 +945,7 @@
       // Check if avalanche caught up to the rider
       if (avalancheThreat >= 1.0) {
         avalancheThreat = 1.0;
-        triggerGameOver('SMETLA TĚ LAVINA!');
+        triggerGameOver(pickQuote('crashAvalanche', 'SMETLA TĚ LAVINA!'));
         return;
       }
     }
@@ -932,6 +969,24 @@
     audio.updateContinuous(true, player.grounded, speedRatio, avalancheDisplay);
   }
 
+  function buildTrickSignature(flips, grabs) {
+    const flipPart = flips > 0 ? ('f' + Math.min(flips, 3)) : '';
+    let grabPart = '';
+    if (grabs.length === 1) {
+      grabPart = 'g:' + grabs[0];
+    } else if (grabs.length >= 2) {
+      grabPart = 'g:' + grabs.slice().sort().join('+');
+    }
+    if (flipPart && grabPart) return flipPart + '_' + grabPart;
+    return flipPart || grabPart;
+  }
+
+  function breakCombo() {
+    player.comboMult = 1;
+    player.comboTimer = 0;
+    player.lastStaleLevel = 0;
+  }
+
   function handleLanding(groundY, slopeAngle) {
     const relAngle = Math.abs(normalizeAngle(player.angle - slopeAngle));
     const landedHoldingGrab = player.activeGrab !== null && player.grabHoldTime >= 0.04;
@@ -952,14 +1007,16 @@
     // 1a. Landing while still holding a grab -> Crash!
     if (landedHoldingGrab) {
       player.grounded = true;
-      triggerGameOver('NEPUSTIL JSI GRAB!');
+      breakCombo();
+      triggerGameOver(pickQuote('crashGrab', 'NEPUSTIL JSI GRAB!'));
       return;
     }
 
     // 1b. Head-first / upside-down crash -> Game Over
     if (relAngle > ROUGH_LAND_RAD) {
       player.grounded = true;
-      triggerGameOver('PÁD NA HLAVU!');
+      breakCombo();
+      triggerGameOver(pickQuote('crashHead', 'PÁD NA HLAVU!'));
       return;
     }
 
@@ -972,15 +1029,15 @@
       player.angle = slopeAngle;
       player.angVel = 0;
       player.spinning = false;
-      player.combo = 0;
+      breakCombo();
       player.stumbleTimer = 0.65;
       player.vx = Math.max(START_SPEED * 0.78, player.vx - 30);
       avalancheThreat = Math.min(1.0, avalancheThreat + 0.30);
 
-      audio.playLand(true, 0, false);
+      audio.playLand(true, 0, false, 1, 0);
       addCameraShake(0.22, 3.2);
       spawnSnowBurst(player.x, groundY, 24, 1.2);
-      addPopup(player.x, groundY - 22, lateGrabRelease ? 'POZDNÍ PUŠTĚNÍ!' : 'TĚSNÝ DOPAD!', '#ff8c42');
+      addPopup(player.x, groundY - 22, lateGrabRelease ? 'POZDNÍ PUŠTĚNÍ!' : pickQuote('roughLand', 'TĚSNÝ DOPAD!'), '#ff8c42');
       snowTrail.push([{ x: player.x, y: groundY }]);
       return;
     }
@@ -995,13 +1052,60 @@
     const hadGrab = grabCount > 0;
     const burstCount = clamp(Math.floor(10 + impactSpeed * 0.08), 10, 26);
     spawnSnowBurst(player.x, groundY, burstCount, 0.95);
-    audio.playLand(false, completedFlips, hadGrab);
     snowTrail.push([{ x: player.x, y: groundY }]);
 
     if (completedFlips > 0 || hadGrab) {
-      player.combo++;
       flipsLanded += completedFlips;
       grabsLanded += grabCount;
+
+      // Evaluate trick freshness vs. repetition spam (Variety Combo!)
+      const trickKey = buildTrickSignature(completedFlips, airGrabsSnapshot);
+      const isConsecutiveRepeat = trickKey === player.lastTrickKey;
+      player.sameTrickStreak = isConsecutiveRepeat ? (player.sameTrickStreak + 1) : 1;
+
+      let recentCount = 0;
+      for (let i = 0; i < player.recentTricks.length; i++) {
+        if (player.recentTricks[i] === trickKey) recentCount++;
+      }
+
+      // 0 = FRESH (100% + raises combo), 1 = REPEAT (50%, freezes combo), 2 = STALE (25%, drops combo)
+      let staleLevel = 0;
+      if (player.sameTrickStreak >= 3 || recentCount >= 2) {
+        staleLevel = 2;
+      } else if (isConsecutiveRepeat || recentCount >= 1) {
+        staleLevel = 1;
+      }
+
+      player.lastTrickKey = trickKey;
+      player.recentTricks.push(trickKey);
+      if (player.recentTricks.length > RECENT_TRICK_WINDOW) {
+        player.recentTricks.shift();
+      }
+      player.lastStaleLevel = staleLevel;
+
+      let freshnessMult = 1.0;
+      if (staleLevel === 0) {
+        if (player.comboTimer > 0) {
+          player.comboMult = Math.min(MAX_COMBO_MULT, player.comboMult + 1);
+        } else {
+          player.comboMult = 1;
+        }
+        player.comboTimer = COMBO_DURATION;
+        freshnessMult = 1.0;
+      } else if (staleLevel === 1) {
+        // Repeated trick: 50% points, multiplier doesn't climb, partial timer refresh
+        freshnessMult = 0.5;
+        player.comboTimer = Math.max(player.comboTimer, COMBO_DURATION * 0.55);
+      } else {
+        // Spammed stale trick: 25% points, multiplier drops!
+        freshnessMult = 0.25;
+        player.comboMult = Math.max(1, player.comboMult - 1);
+        player.comboTimer = Math.min(player.comboTimer, COMBO_DURATION * 0.40);
+      }
+
+      if (player.comboMult > maxCombo) {
+        maxCombo = player.comboMult;
+      }
 
       let flipPts = 0;
       if (completedFlips > 0) {
@@ -1018,45 +1122,61 @@
         grabPts += Math.round(airGrabHoldTotal * 220);
       }
 
-      // Combo multiplier when combining Backflip + Grab (or multiple grabs in one air!)
-      let mult = 1.0;
-      if (completedFlips > 0 && grabCount >= 2) mult = 2.0;
-      else if (completedFlips > 0 && grabCount === 1) mult = 1.5;
-      else if (grabCount >= 2) mult = 1.4;
+      // In-air combination multiplier (Backflip + Grab / Multi-Grab)
+      let airMult = 1.0;
+      if (completedFlips > 0 && grabCount >= 2) airMult = 2.0;
+      else if (completedFlips > 0 && grabCount === 1) airMult = 1.5;
+      else if (grabCount >= 2) airMult = 1.4;
 
-      const comboBonus = player.combo > 1 ? (player.combo - 1) * 50 : 0;
-      const earned = Math.round((flipPts + grabPts) * mult) + comboBonus;
+      const earned = Math.max(25, Math.round((flipPts + grabPts) * airMult * player.comboMult * freshnessMult));
       trickScore += earned;
 
-      // Speed boost & avalanche pushback scaled by trick complexity
-      const boostDur = (completedFlips > 0 && hadGrab) ? 1.75 : (completedFlips > 0 ? 1.35 : 0.95);
-      const avPush = (completedFlips * 0.16) + (grabCount * 0.10) + ((completedFlips > 0 && hadGrab) ? 0.08 : 0);
-      player.boostTimer = Math.max(player.boostTimer, boostDur);
-      avalancheThreat = Math.max(0.04, avalancheThreat - avPush);
+      // Speed boost & avalanche pushback scale down when repeating the same trick
+      const baseBoost = (completedFlips > 0 && hadGrab) ? 1.75 : (completedFlips > 0 ? 1.35 : 0.95);
+      const baseAvPush = (completedFlips * 0.16) + (grabCount * 0.10) + ((completedFlips > 0 && hadGrab) ? 0.08 : 0);
+      player.boostTimer = Math.max(player.boostTimer, baseBoost * freshnessMult);
+      avalancheThreat = Math.max(0.04, avalancheThreat - baseAvPush * freshnessMult);
+
+      audio.playLand(false, completedFlips, hadGrab, player.comboMult, staleLevel);
 
       let label;
       let popupColor = '#ffe761';
-      if (completedFlips > 0 && hadGrab) {
-        const flipPrefix = completedFlips === 1 ? 'FLIP' : (completedFlips + 'X FLIP');
-        const grabSuffix = grabCount >= 2 ? 'MULTI GRAB!' : (airGrabLastName + '!');
-        label = '+' + earned + ' ' + flipPrefix + '+' + grabSuffix;
-        popupColor = '#ff70e0';
-      } else if (completedFlips > 0) {
-        label = completedFlips === 1
-          ? '+' + earned + ' BACKFLIP!'
-          : (completedFlips === 2 ? '+' + earned + ' DOUBLE FLIP!' : '+' + earned + ' MEGA FLIP!');
+      if (staleLevel === 2) {
+        label = '+' + earned + ' ' + pickQuote('staleTrick', 'OJETÝ TRIK!');
+        popupColor = '#d47a88';
+      } else if (staleLevel === 1) {
+        label = '+' + earned + ' ' + pickQuote('staleTrick', 'OPAK! 50%');
+        popupColor = '#ff9b54';
       } else {
-        label = grabCount >= 2
-          ? '+' + earned + ' MULTI GRAB!'
-          : '+' + earned + ' ' + airGrabLastName + ' GRAB!';
-        popupColor = '#4ef2ff';
+        const comboTag = player.comboMult > 1 ? (' X' + player.comboMult) : '';
+        if (completedFlips > 0 && hadGrab) {
+          const flipPrefix = completedFlips === 1 ? 'FLIP' : (completedFlips + 'X FLIP');
+          const grabSuffix = grabCount >= 2 ? 'MULTI GRAB' : airGrabLastName;
+          label = '+' + earned + ' ' + flipPrefix + '+' + grabSuffix + comboTag + '!';
+          popupColor = '#ff70e0';
+        } else if (completedFlips > 0) {
+          const flipName = completedFlips === 1 ? 'BACKFLIP' : (completedFlips === 2 ? 'DOUBLE FLIP' : 'MEGA FLIP');
+          label = '+' + earned + ' ' + flipName + comboTag + '!';
+        } else {
+          const grabName = grabCount >= 2 ? 'MULTI GRAB' : (airGrabLastName + ' GRAB');
+          label = '+' + earned + ' ' + grabName + comboTag + '!';
+          popupColor = '#4ef2ff';
+        }
       }
 
       addPopup(player.x, groundY - 24, label, popupColor);
-      spawnSparkles(player.x, groundY - 10, [popupColor, '#ffe761', '#ffffff', '#4ef2ff'], hadGrab ? 18 : 14);
-      addCameraShake(0.11, (completedFlips > 0 && hadGrab) ? 2.2 : 1.6);
-    } else if (impactSpeed > 140) {
-      addCameraShake(0.08, 1.2);
+      if (staleLevel === 0) {
+        if (player.comboMult >= 2) {
+          addPopup(player.x, groundY - 35, pickQuote('comboHype', 'ČISTÝ STYL!'), '#a8ff3e');
+        }
+        spawnSparkles(player.x, groundY - 10, [popupColor, '#ffe761', '#ffffff', '#4ef2ff'], hadGrab ? 18 : 14);
+        addCameraShake(0.11, (completedFlips > 0 && hadGrab) ? 2.2 : 1.6);
+      }
+    } else {
+      audio.playLand(false, 0, false, 1, 0);
+      if (impactSpeed > 140) {
+        addCameraShake(0.08, 1.2);
+      }
     }
   }
 
@@ -1082,7 +1202,7 @@
             executeJump(impulse, true);
             audio.playRampBoost(isSuper);
             if (isSuper) {
-              addPopup(player.x, player.y - 22, 'SUPER SKOK!', '#4ef2ff');
+              addPopup(player.x, player.y - 22, pickQuote('superJump', 'SUPER SKOK!'), '#4ef2ff');
             }
           }
         }
@@ -1099,14 +1219,14 @@
 
       // 1. Check lethal core collision
       if (Math.abs(dx) <= halfCoreW && riderBottomY > obCoreTopY + 2 && riderTopY < obBaseY - 1) {
-        triggerGameOver(ob.isPine ? 'NÁRAZ DO STROMU!' : 'NÁRAZ DO SKÁLY!');
+        triggerGameOver(ob.isPine ? pickQuote('crashTree', 'NÁRAZ DO STROMU!') : pickQuote('crashRock', 'NÁRAZ DO SKÁLY!'));
         return;
       }
 
       // 2. Check top graze zone (skimming the top of a pine or boulder)
       if (!ob.grazed && Math.abs(dx) <= halfCoreW + 1 && riderBottomY > obGrazeTopY && riderBottomY <= obCoreTopY + 3) {
         ob.grazed = true;
-        player.combo = 0;
+        breakCombo();
         player.stumbleTimer = 0.65;
         player.vx = Math.max(START_SPEED * 0.78, player.vx - 24);
         avalancheThreat = Math.min(1.0, avalancheThreat + 0.30);
@@ -1119,7 +1239,7 @@
         audio.playGraze();
         addCameraShake(0.20, 3.0);
         spawnGrazeParticles(ob.x, obGrazeTopY + 2, ob.isPine);
-        addPopup(ob.x, obGrazeTopY - 12, 'ZAVADIL!', '#ff4d6d');
+        addPopup(ob.x, obGrazeTopY - 12, pickQuote('graze', 'ZAVADIL!'), '#ff4d6d');
       }
     }
   }
@@ -1145,8 +1265,8 @@
           player.boostTimer = Math.max(player.boostTimer, 1.8);
           avalancheThreat = Math.max(0.04, avalancheThreat - 0.16);
           audio.playEnergyCan();
-          spawnSparkles(c.x, c.y, ['#2ce8f5', '#ffe761', '#ffffff'], 14);
-          addPopup(c.x, c.y - 10, '+250 ENERGIE!', '#2ce8f5');
+          spawnSparkles(c.x, c.y, ['#ffe761', '#f5a623', '#ffffff'], 14);
+          addPopup(c.x, c.y - 10, '+250 ' + pickQuote('energyBoost', 'PIVO!'), '#ffe761');
         } else {
           trickScore += 100;
           audio.playCoin();
@@ -1254,8 +1374,6 @@
     ctx.restore();
 
     // Crisp un-shaken HUD & overlays
-    drawMuteButton();
-
     if (gameState === STATE.TITLE) {
       drawTitleOverlay();
     } else if (gameState === STATE.PLAYING) {
@@ -1264,6 +1382,9 @@
       drawPlayingHUD();
       drawGameOverOverlay();
     }
+
+    drawTrackButton();
+    drawMuteButton();
   }
 
   function drawSky() {
@@ -1461,10 +1582,10 @@
       if (sx < -16 || sx > WIDTH + 16) continue;
 
       if (c.type === 'energyCan') {
-        // Subtle electric glow pixel halo
+        // Subtle golden beer glow pixel halo
         if (Math.floor(globalTime * 10) % 2 === 0) {
-          ctx.fillStyle = 'rgba(44, 232, 245, 0.32)';
-          ctx.fillRect(Math.round(sx - 6), Math.round(sy - 7), 12, 14);
+          ctx.fillStyle = 'rgba(255, 224, 92, 0.32)';
+          ctx.fillRect(Math.round(sx - 7), Math.round(sy - 7), 14, 14);
         }
         global.Sprites.drawSprite(ctx, 'energyCan', sx, sy, {
           anchorX: 0.5,
@@ -1587,8 +1708,9 @@
   function drawPopups() {
     for (let i = 0; i < popups.length; i++) {
       const p = popups[i];
-      const sx = p.x - cam.x;
-      const sy = p.y - cam.y;
+      const halfW = Math.ceil(global.PixelFont.measureText(p.text, 1) * 0.5) + 4;
+      const sx = clamp(p.x - cam.x, halfW, WIDTH - halfW);
+      const sy = clamp(p.y - cam.y, 12, HEIGHT - 12);
       ctx.globalAlpha = clamp(p.life / (p.maxLife * 0.45), 0, 1);
       global.PixelFont.drawText(ctx, p.text, sx, sy, {
         align: 'center',
@@ -1650,6 +1772,30 @@
     }
   }
 
+  function drawTrackButton() {
+    const b = TRACK_BTN;
+    const info = audio.getTrackInfo();
+    const isFlashing = trackFlashTimer > 0;
+    const isCustom = info.id === 'custom';
+
+    ctx.fillStyle = isFlashing ? 'rgba(32, 74, 114, 0.92)' : 'rgba(13, 24, 43, 0.72)';
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.strokeStyle = isFlashing ? '#ffe761' : (isCustom ? '#ff70e0' : '#7da7d1');
+    ctx.lineWidth = 1;
+    ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
+
+    global.Sprites.drawSprite(ctx, 'musicNote', b.x + 6.5, b.y + 6.5, {
+      anchorX: 0.5,
+      anchorY: 0.5
+    });
+
+    global.PixelFont.drawText(ctx, info.label, b.x + 13, b.y + 4, {
+      color: isFlashing ? '#ffe761' : (isCustom ? '#ffaae0' : '#e0f0fc'),
+      scale: 1,
+      shadow: 'rgba(9, 18, 32, 0.9)'
+    });
+  }
+
   function drawMuteButton() {
     const b = MUTE_BTN;
     ctx.fillStyle = 'rgba(13, 24, 43, 0.72)';
@@ -1687,6 +1833,53 @@
       scale: 1,
       shadow: 'rgba(11, 21, 38, 0.9)'
     });
+
+    // Live Variety Combo & Freshness Bar in top-right below Track/Mute controls
+    if (player.comboTimer > 0) {
+      const tierColors = ['#9fd0f5', '#4ef2ff', '#ffe761', '#ff70e0', '#a8ff3e'];
+      const accent = player.lastStaleLevel >= 1
+        ? '#ff8c42'
+        : tierColors[clamp(player.comboMult - 1, 0, tierColors.length - 1)];
+
+      const cx = WIDTH - 103;
+      const cy = 21;
+      const cw = 98;
+      const ch = 18;
+
+      ctx.fillStyle = 'rgba(11, 21, 38, 0.68)';
+      ctx.fillRect(cx, cy, cw, ch);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(cx + 0.5, cy + 0.5, cw - 1, ch - 1);
+
+      const comboTitle = 'COMBO X' + player.comboMult;
+      global.PixelFont.drawText(ctx, comboTitle, cx + 4, cy + 4, {
+        color: accent,
+        scale: 1
+      });
+
+      if (player.lastStaleLevel >= 1 && Math.floor(globalTime * 8) % 2 === 0) {
+        global.PixelFont.drawText(ctx, 'MIX!', cx + cw - 4, cy + 4, {
+          align: 'right',
+          color: '#ff4d6d',
+          scale: 1
+        });
+      } else if (player.comboMult >= MAX_COMBO_MULT) {
+        global.PixelFont.drawText(ctx, 'MAX', cx + cw - 4, cy + 4, {
+          align: 'right',
+          color: '#a8ff3e',
+          scale: 1
+        });
+      }
+
+      // Draining combo chain timer bar
+      const barW = cw - 8;
+      const ratio = clamp(player.comboTimer / COMBO_DURATION, 0, 1);
+      ctx.fillStyle = '#1b2c47';
+      ctx.fillRect(cx + 4, cy + 12, barW, 3);
+      ctx.fillStyle = accent;
+      ctx.fillRect(cx + 4, cy + 12, Math.round(barW * ratio), 3);
+    }
 
     // Avalanche danger alert if storm is surging close
     if (avalancheDisplay > 0.48 && Math.floor(globalTime * 7) % 2 === 0) {
@@ -1764,9 +1957,9 @@
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
     const boxX = 52;
-    const boxY = 26;
+    const boxY = 21;
     const boxW = WIDTH - 104;
-    const boxH = 124;
+    const boxH = 136;
 
     ctx.fillStyle = '#122138';
     ctx.fillRect(boxX, boxY, boxW, boxH);
@@ -1776,13 +1969,13 @@
     ctx.strokeStyle = '#2b4a75';
     ctx.strokeRect(boxX + 2.5, boxY + 2.5, boxW - 5, boxH - 5);
 
-    global.PixelFont.drawText(ctx, 'GAME OVER', WIDTH / 2, boxY + 12, {
+    global.PixelFont.drawText(ctx, 'GAME OVER', WIDTH / 2, boxY + 11, {
       align: 'center',
       color: '#ff4d6d',
       scale: 2
     });
 
-    global.PixelFont.drawText(ctx, gameOverReason, WIDTH / 2, boxY + 28, {
+    global.PixelFont.drawText(ctx, gameOverReason, WIDTH / 2, boxY + 27, {
       align: 'center',
       color: '#ffae5c',
       scale: 1
@@ -1790,32 +1983,35 @@
 
     // Divider line
     ctx.fillStyle = '#2b4a75';
-    ctx.fillRect(boxX + 14, boxY + 38, boxW - 28, 1);
+    ctx.fillRect(boxX + 14, boxY + 37, boxW - 28, 1);
 
     // Score breakdown
     const leftCol = boxX + 16;
     const rightCol = boxX + boxW - 16;
 
-    global.PixelFont.drawText(ctx, 'VZDÁLENOST:', leftCol, boxY + 46, { color: '#9fd0f5' });
-    global.PixelFont.drawText(ctx, Math.floor(distanceMeters) + ' M', rightCol, boxY + 46, { align: 'right', color: '#ffffff' });
+    global.PixelFont.drawText(ctx, 'VZDÁLENOST:', leftCol, boxY + 45, { color: '#9fd0f5' });
+    global.PixelFont.drawText(ctx, Math.floor(distanceMeters) + ' M', rightCol, boxY + 45, { align: 'right', color: '#ffffff' });
 
-    global.PixelFont.drawText(ctx, 'TRIKY & BONUSY:', leftCol, boxY + 57, { color: '#9fd0f5' });
-    global.PixelFont.drawText(ctx, '+' + trickScore, rightCol, boxY + 57, { align: 'right', color: '#4ef2ff' });
+    global.PixelFont.drawText(ctx, 'TRIKY & BONUSY:', leftCol, boxY + 56, { color: '#9fd0f5' });
+    global.PixelFont.drawText(ctx, '+' + trickScore, rightCol, boxY + 56, { align: 'right', color: '#4ef2ff' });
 
-    global.PixelFont.drawText(ctx, 'SALTA / GRABY:', leftCol, boxY + 68, { color: '#9fd0f5' });
-    global.PixelFont.drawText(ctx, flipsLanded + ' / ' + grabsLanded, rightCol, boxY + 68, { align: 'right', color: '#ffffff' });
+    global.PixelFont.drawText(ctx, 'SALTA / GRABY:', leftCol, boxY + 67, { color: '#9fd0f5' });
+    global.PixelFont.drawText(ctx, flipsLanded + ' / ' + grabsLanded, rightCol, boxY + 67, { align: 'right', color: '#ffffff' });
+
+    global.PixelFont.drawText(ctx, 'MAX COMBO:', leftCol, boxY + 78, { color: '#9fd0f5' });
+    global.PixelFont.drawText(ctx, 'X' + maxCombo, rightCol, boxY + 78, { align: 'right', color: '#ff70e0' });
 
     ctx.fillStyle = '#2b4a75';
-    ctx.fillRect(boxX + 14, boxY + 78, boxW - 28, 1);
+    ctx.fillRect(boxX + 14, boxY + 88, boxW - 28, 1);
 
-    global.PixelFont.drawText(ctx, 'CELKEM SKÓRE:', leftCol, boxY + 85, { color: '#ffffff' });
-    global.PixelFont.drawText(ctx, String(totalScore), rightCol, boxY + 85, { align: 'right', color: '#ffe761' });
+    global.PixelFont.drawText(ctx, 'CELKEM SKÓRE:', leftCol, boxY + 95, { color: '#ffffff' });
+    global.PixelFont.drawText(ctx, String(totalScore), rightCol, boxY + 95, { align: 'right', color: '#ffe761' });
 
-    global.PixelFont.drawText(ctx, 'NEJVYŠŠÍ SKÓRE:', leftCol, boxY + 96, { color: '#ffe761' });
-    global.PixelFont.drawText(ctx, String(highScore), rightCol, boxY + 96, { align: 'right', color: '#ffe761' });
+    global.PixelFont.drawText(ctx, 'NEJVYŠŠÍ SKÓRE:', leftCol, boxY + 106, { color: '#ffe761' });
+    global.PixelFont.drawText(ctx, String(highScore), rightCol, boxY + 106, { align: 'right', color: '#ffe761' });
 
     if (newRecordFlag && Math.floor(globalTime * 5) % 2 === 0) {
-      global.PixelFont.drawText(ctx, 'NOVÝ REKORD!', WIDTH / 2, boxY - 11, {
+      global.PixelFont.drawText(ctx, 'NOVÝ REKORD!', WIDTH / 2, boxY - 10, {
         align: 'center',
         color: '#a8ff3e',
         scale: 1
@@ -1823,7 +2019,7 @@
     }
 
     if (gameOverCooldown <= 0 && Math.floor(globalTime * 2.8) % 2 === 0) {
-      global.PixelFont.drawText(ctx, 'MEZERNÍK / KLIK PRO RESTART', WIDTH / 2, boxY + 111, {
+      global.PixelFont.drawText(ctx, 'MEZERNÍK / KLIK PRO RESTART', WIDTH / 2, boxY + 122, {
         align: 'center',
         color: '#ffffff',
         scale: 1
@@ -1856,13 +2052,23 @@
     };
   }
 
+  function isPointInRect(vx, vy, r, pad) {
+    const p = pad || 2;
+    return vx >= r.x - p && vx <= r.x + r.w + p && vy >= r.y - p && vy <= r.y + r.h + p;
+  }
+
   function isPointInMute(vx, vy) {
-    return (
-      vx >= MUTE_BTN.x - 3 &&
-      vx <= MUTE_BTN.x + MUTE_BTN.w + 3 &&
-      vy >= MUTE_BTN.y - 3 &&
-      vy <= MUTE_BTN.y + MUTE_BTN.h + 3
-    );
+    return isPointInRect(vx, vy, MUTE_BTN, 3);
+  }
+
+  function isPointInTrack(vx, vy) {
+    return isPointInRect(vx, vy, TRACK_BTN, 2);
+  }
+
+  function switchMusicTrack() {
+    audio.unlock();
+    audio.cycleTrack();
+    trackFlashTimer = 0.85;
   }
 
   function onActionDown() {
@@ -1894,6 +2100,8 @@
     } else if (e.code === 'KeyN' || e.key === 'n' || e.key === 'N') {
       audio.unlock();
       audio.toggleMusic();
+    } else if (e.code === 'KeyT' || e.key === 't' || e.key === 'T') {
+      switchMusicTrack();
     }
   });
 
@@ -1914,6 +2122,10 @@
     if (isPointInMute(pos.x, pos.y)) {
       audio.unlock();
       audio.toggleMute();
+      return;
+    }
+    if (isPointInTrack(pos.x, pos.y)) {
+      switchMusicTrack();
       return;
     }
     onActionDown();

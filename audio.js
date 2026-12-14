@@ -127,10 +127,37 @@
       return this.muted;
     }
 
+    getTrackInfo() {
+      if (global.MusicEngine && global.MusicEngine.getTrackInfo) {
+        return global.MusicEngine.getTrackInfo();
+      }
+      return { id: 'custom', label: 'CUSTOM DNB' };
+    }
+
+    cycleTrack() {
+      if (!global.MusicEngine || !global.MusicEngine.cycleTrack) {
+        return this.getTrackInfo();
+      }
+      const next = global.MusicEngine.cycleTrack();
+      if (this.initialized && this.music) {
+        this.music.setSong(global.MusicEngine.getTrackSong(next.id));
+        if (this.music.isPlaying) {
+          this.music.start(true);
+        } else if (!this.muted) {
+          this._playTone(659.25, this.ctx.currentTime, 0.055, 'square', 0.12);
+          this._playTone(880, this.ctx.currentTime + 0.05, 0.075, 'square', 0.12);
+        }
+      }
+      return next;
+    }
+
     startMusic() {
       if (!this.initialized || !this.music) return;
       if (global.MusicEngine) {
-        this.music.setSong(global.MusicEngine.loadSong());
+        const song = global.MusicEngine.getTrackSong
+          ? global.MusicEngine.getTrackSong()
+          : global.MusicEngine.loadSong();
+        this.music.setSong(song);
       }
       this.music.setMuted(this.musicMuted);
       this.music.start(true);
@@ -241,7 +268,7 @@
       this._playTone(base * 1.25, now + 0.045, 0.08, 'triangle', 0.16);
     }
 
-    playLand(isRough, flips, hadGrab) {
+    playLand(isRough, flips, hadGrab, comboLevel, staleLevel) {
       if (!this.initialized || this.muted) return;
       const now = this.ctx.currentTime;
 
@@ -262,8 +289,16 @@
       thump.start(now);
       thump.stop(now + 0.12);
 
-      // Celebratory 8-bit arpeggio if rider stomped a backflip and/or grab
+      // Celebratory 8-bit arpeggio (pitch escalates with combo; muted flat cue if stale!)
       if (!isRough && (flips > 0 || hadGrab)) {
+        if (staleLevel && staleLevel >= 1) {
+          const drop = staleLevel >= 2 ? 0.84 : 0.94;
+          this._playTone(330 * drop, now, 0.06, 'triangle', 0.11);
+          this._playTone(293.66 * drop, now + 0.055, 0.09, 'triangle', 0.10);
+          return;
+        }
+
+        const comboPitch = Math.pow(1.06, Math.max(0, Math.min((comboLevel || 1) - 1, 4)));
         let notes;
         if (flips > 0 && hadGrab) {
           notes = [523.25, 659.25, 783.99, 987.77, 1046.5];
@@ -275,7 +310,7 @@
           notes = [440, 554.37, 659.25];
         }
         notes.forEach((freq, idx) => {
-          this._playTone(freq, now + idx * 0.05, 0.09, 'square', 0.14);
+          this._playTone(freq * comboPitch, now + idx * 0.048, 0.09, 'square', 0.14);
         });
       }
     }

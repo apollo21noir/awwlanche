@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AWWLANCHE — Editor Hlášek</title>
+  <link rel="stylesheet" href="quotes-editor.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">TXT</span>
+      <div>
+        <h1>AWWLANCHE Editor Hlášek</h1>
+        <p class="subtitle">Náhodné hlášky bez opakování pro <code>quotes.js</code></p>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <span id="save-status" class="save-status">Automaticky uloženo pro hru ✓</span>
+      <button id="btn-copy-js" class="btn btn-secondary" title="Zkopíruje JS objekt hlášek">Kopírovat JS</button>
+      <button id="btn-download-js" class="btn btn-secondary" title="Stáhne kompletní aktualizovaný quotes.js">Stáhnout quotes.js</button>
+      <a href="index.html" target="_blank" rel="noopener" class="btn btn-primary" title="Otevře hru s tvými upravenými hláškami">Otestovat ve hře ↗</a>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- Left Sidebar: Categories -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <h2>Kategorie (<span id="total-quotes-count">0</span>)</h2>
+      </div>
+      <div id="category-list" class="category-list"></div>
+      <div class="sidebar-footer">
+        <button id="btn-reset-all" class="btn btn-small btn-danger">Resetovat všechny hlášky</button>
+      </div>
+    </aside>
+
+    <!-- Main Editor Area -->
+    <main class="main-panel">
+      <div class="cat-banner">
+        <div>
+          <h2 id="cat-title">—</h2>
+          <p id="cat-desc" class="muted">—</p>
+        </div>
+        <div class="cat-actions">
+          <button id="btn-mode-toggle" class="btn btn-secondary btn-small">📝 Hromadná úprava</button>
+          <button id="btn-reset-cat" class="btn btn-ghost btn-small">Reset kategorie</button>
+        </div>
+      </div>
+
+      <!-- Live Pixel-Font Preview Strip -->
+      <section class="preview-strip">
+        <div class="preview-canvas-wrap">
+          <canvas id="pixel-preview" width="240" height="28"></canvas>
+        </div>
+        <button id="btn-roll-preview" class="btn btn-secondary btn-small" title="Otestuje náhodný výběr bez opakování">🎲 Náhodný test</button>
+      </section>
+
+      <!-- List Mode -->
+      <section id="list-mode" class="editor-section">
+        <form id="add-form" class="add-row">
+          <input id="input-new-quote" type="text" maxlength="44" placeholder="Napiš novou hlášku (např. AU! TO BOLELO!) a stiskni Enter…" autocomplete="off">
+          <button type="submit" class="btn btn-primary">+ Přidat</button>
+        </form>
+
+        <div id="quotes-list" class="quotes-list"></div>
+      </section>
+
+      <!-- Bulk Textarea Mode -->
+      <section id="bulk-mode" class="editor-section hidden">
+        <p class="muted bulk-hint">Jedna hláška na řádek. Prázdné řádky se ignorují. Změny se ukládají okamžitě.</p>
+        <textarea id="bulk-textarea" spellcheck="false"></textarea>
+      </section>
+    </main>
+  </div>
+
+  <footer class="footerbar">
+    <span>Podporované znaky bitmapového písma: <strong>A–Z, ÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ, 0–9, ! ? . , : - + / ( ) &amp;</strong> (doporučeno max ~24–28 znaků)</span>
+    <span class="footer-links">
+      <a href="editor.html" target="_blank" rel="noopener">Sprite Editor</a>
+      <span>•</span>
+      <a href="music-editor.html" target="_blank" rel="noopener">DnB Editor</a>
+      <span>•</span>
+      <a href="index.html" target="_blank" rel="noopener">Hrát AWWLANCHE</a>
+    </span>
+  </footer>
+
+  <div id="toast" class="toast" aria-live="polite"></div>
+
+  <script src="font.js"></script>
+  <script src="quotes.js"></script>
+  <script src="quotes-editor.js"></script>
+</body>
+</html>

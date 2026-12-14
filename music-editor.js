@@ -134,7 +134,9 @@
 
   function makeSongPreset(presetName) {
     if (presetName === 'alpine') {
-      return ME.cloneSong(ME.DEFAULT_SONG);
+      return ME.PRESET_SONGS && ME.PRESET_SONGS.alpine
+        ? ME.cloneSong(ME.PRESET_SONGS.alpine)
+        : ME.cloneSong(ME.DEFAULT_SONG);
     }
 
     if (presetName === 'neuro') {
@@ -864,28 +866,48 @@
       .map(function (line, i) { return i === 0 ? line : '  ' + line; })
       .join('\n');
 
+    const presetsJson = JSON.stringify(ME.PRESET_SONGS || {}, null, 2)
+      .split('\n')
+      .map(function (line, i) { return i === 0 ? line : '  ' + line; })
+      .join('\n');
+
+    const trackListJson = JSON.stringify(ME.TRACK_LIST || [], null, 2)
+      .split('\n')
+      .map(function (line, i) { return i === 0 ? line : '  ' + line; })
+      .join('\n');
+
     return (
       '/**\n' +
-      ' * LAVINA — 4-Layer Web Audio DnB & Chiptune Sequencer Engine\n' +
-      ' * Exported from LAVINA Music Editor (drop-in replacement for music.js).\n' +
+      ' * AWWLANCHE — 4-Layer Web Audio DnB & Chiptune Sequencer Engine\n' +
+      ' * Exported from AWWLANCHE Music Editor (drop-in replacement for music.js).\n' +
       ' */\n' +
       '(function (global) {\n' +
       "  'use strict';\n\n" +
       "  const STORAGE_KEY = 'lavina_custom_music_v1';\n" +
+      "  const TRACK_STORAGE_KEY = 'lavina_selected_track_v1';\n" +
       '  const STEPS_PER_PATTERN = 16;\n' +
       '  function midiToFreq(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }\n' +
       '  function clamp(v, min, max) { return v < min ? min : (v > max ? max : v); }\n' +
       '  function cloneSong(s) { return JSON.parse(JSON.stringify(s)); }\n' +
       '  const parseNoteSlot = ' + ME.parseNoteSlot.toString() + ';\n\n' +
       '  const DEFAULT_SONG = ' + songJson + ';\n\n' +
+      '  const TRACK_LIST = ' + trackListJson + ';\n\n' +
+      '  const PRESET_SONGS = ' + presetsJson + ';\n\n' +
+      '  const getSelectedTrackId = ' + ME.getSelectedTrackId.toString() + ';\n' +
+      '  const setSelectedTrackId = ' + ME.setSelectedTrackId.toString() + ';\n' +
+      '  const getTrackInfo = ' + ME.getTrackInfo.toString() + ';\n' +
+      '  const cycleTrack = ' + ME.cycleTrack.toString() + ';\n' +
+      '  const getTrackSong = ' + ME.getTrackSong.toString() + ';\n' +
       '  const normalizeSong = ' + ME.normalizeSong.toString() + ';\n' +
       '  const loadSong = ' + ME.loadSong.toString() + ';\n' +
       '  const saveSong = ' + ME.saveSong.toString() + ';\n' +
       '  const resetSavedSong = ' + ME.resetSavedSong.toString() + ';\n\n' +
       '  const MusicPlayer = ' + ME.MusicPlayer.toString() + ';\n\n' +
       '  global.MusicEngine = {\n' +
-      '    STORAGE_KEY, STEPS_PER_PATTERN, DEFAULT_SONG,\n' +
-      '    cloneSong, normalizeSong, parseNoteSlot, loadSong, saveSong, resetSavedSong, midiToFreq, MusicPlayer\n' +
+      '    STORAGE_KEY, TRACK_STORAGE_KEY, STEPS_PER_PATTERN, DEFAULT_SONG, PRESET_SONGS, TRACK_LIST,\n' +
+      '    cloneSong, normalizeSong, parseNoteSlot, loadSong, saveSong, resetSavedSong,\n' +
+      '    getSelectedTrackId, setSelectedTrackId, getTrackInfo, cycleTrack, getTrackSong,\n' +
+      '    midiToFreq, MusicPlayer\n' +
       '  };\n' +
       '})(window);\n'
     );

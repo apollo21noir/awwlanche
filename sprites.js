@@ -401,19 +401,20 @@
       '...kkk...'
     ],
 
-    // Energy drink can (9x11)
+    // Czech half-liter beer mug / půllitr piva (12x12)
     energyCan: [
-      '..kkkkk..',
-      '.kaaaAAk.',
-      '.keeeeEk.',
-      '.keeyEEk.',
-      '.keeyEEk.',
-      '.keyyyEk.',
-      '.keEyyEk.',
-      '.keEyEEk.',
-      '.keEEEEk.',
-      '.kAAAAAk.',
-      '..kkkkk..'
+      '..kkkkkk....',
+      '.kwwwwwwk...',
+      'kwwwwsswwk..',
+      'kwkwwwwwkk..',
+      '.kkyyYYukkk.',
+      '.kkywYYuk.ak',
+      '.kkyyYYuk.ak',
+      '.kkywYYuk.ak',
+      '.kkyyYYukak.',
+      '.kkYYYYukk..',
+      '.kkaaAAak...',
+      '..kkkkkk....'
     ],
 
     // Sound ON icon (11x9)
@@ -440,6 +441,17 @@
       '.kkwwwk....',
       '...kwwk....',
       '....kk.....'
+    ],
+
+    // Music note icon (7x7) for track switcher HUD button
+    musicNote: [
+      '..ccccc',
+      '..c...c',
+      '..c...c',
+      '..c...c',
+      '.cc..cc',
+      'ccc.ccc',
+      '.c...c.'
     ]
   };
 

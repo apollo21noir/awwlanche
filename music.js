@@ -1,35 +1,18 @@
 /**
- * LAVINA — Procedural Web Audio DnB & Chiptune Sequencer Engine
- * Shared by both the game (index.html) and the visual music editor (music-editor.html).
- * Features:
- *  - 4 layers: DnB Breakbeat Drums, Reese/Sub/Acid Bass, Synth Lead, Atmospheric Pad
- *  - Variable note lengths (1 to 16 steps) across Pad, Bass, and Lead
- *  - Per-step Bass Filter Cutoff automation with smooth real-time sweeps across sustained notes
- *  - Jitter-free Web Audio lookahead scheduler
+ * LAVINA — 4-Layer Web Audio DnB & Chiptune Sequencer Engine
+ * Exported from LAVINA Music Editor (drop-in replacement for music.js).
  */
 (function (global) {
   'use strict';
 
   const STORAGE_KEY = 'lavina_custom_music_v1';
+  const TRACK_STORAGE_KEY = 'lavina_selected_track_v1';
   const STEPS_PER_PATTERN = 16;
-
-  function midiToFreq(midi) {
-    return 440 * Math.pow(2, (midi - 69) / 12);
-  }
-
-  function clamp(v, min, max) {
-    return v < min ? min : (v > max ? max : v);
-  }
-
-  function cloneSong(song) {
-    return JSON.parse(JSON.stringify(song));
-  }
-
-  /**
-   * Reads a step slot supporting both legacy MIDI numbers (69)
-   * and duration objects ({ n: 69, len: 4 }).
-   */
-  function parseNoteSlot(slot) {
+  function note(n, len) { return { n: n, len: len || 1 }; }
+  function midiToFreq(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
+  function clamp(v, min, max) { return v < min ? min : (v > max ? max : v); }
+  function cloneSong(s) { return JSON.parse(JSON.stringify(s)); }
+  const parseNoteSlot = function parseNoteSlot(slot) {
     if (slot === null || slot === undefined) return null;
     if (typeof slot === 'number') {
       return { n: slot, len: 1 };
@@ -41,168 +24,1060 @@
       };
     }
     return null;
-  }
+  };
 
-  // Convenience builder for readable song definitions
-  function note(midi, len) {
-    return { n: midi, len: len || 1 };
-  }
-
-  // Default 172 BPM Alpine Liquid/Arcade DnB loop (Key: A minor)
-  // Showcases sustained Pad chords, stretched Bass/Lead notes, and Reese filter automation!
   const DEFAULT_SONG = {
-    name: 'Alpine Rush DnB',
-    bpm: 172,
-    swing: 0.0,
-    volume: 0.55,
-    lead: {
-      wave: 'square', // square | sawtooth | liquid | triangle
-      volume: 0.56,
-      delay: true,
-      muted: false
+    "name": "Můj DnB Track",
+    "bpm": 172,
+    "swing": 0,
+    "volume": 0.55,
+    "lead": {
+      "wave": "sawtooth",
+      "volume": 0.56,
+      "delay": true,
+      "muted": false
     },
-    bass: {
-      style: 'reese', // reese | sub | acid
-      cutoff: 680,
-      volume: 0.78,
-      muted: false
+    "bass": {
+      "style": "reese",
+      "cutoff": 680,
+      "volume": 0.8,
+      "muted": false
     },
-    pad: {
-      style: 'chord', // chord | fifth | warm | retro
-      cutoff: 1450,
-      volume: 0.44,
-      delay: true,
-      muted: false
+    "pad": {
+      "style": "fifth",
+      "cutoff": 2720,
+      "volume": 0.45,
+      "delay": true,
+      "muted": false
     },
-    drums: {
-      volume: 0.85,
-      muted: false
+    "drums": {
+      "volume": 0.85,
+      "muted": false
     },
-    arrangement: ['A', 'B', 'A', 'C'],
-    patterns: {
-      A: {
-        lead: [
-          note(69, 2), null, note(72, 2), null,
-          note(76, 2), null, note(72, 1), note(74, 2),
-          null, note(76, 2), null, note(79, 1),
-          note(76, 2), null, note(72, 2), null
+    "arrangement": [
+      "A",
+      "B",
+      "A",
+      "C"
+    ],
+    "patterns": {
+      "A": {
+        "lead": [
+          null,
+          null,
+          {
+            "n": 74,
+            "len": 2
+          },
+          null,
+          null,
+          null,
+          {
+            "n": 74,
+            "len": 2
+          },
+          null,
+          null,
+          null,
+          {
+            "n": 76,
+            "len": 2
+          },
+          null,
+          null,
+          null,
+          {
+            "n": 74,
+            "len": 2
+          },
+          null
         ],
-        bass: [
-          note(33, 3), null, null, note(33, 3),
-          null, null, note(45, 4), null,
-          null, null, note(33, 4), null,
-          null, null, note(36, 2), null
+        "bass": [
+          {
+            "n": 38,
+            "len": 4
+          },
+          null,
+          null,
+          null,
+          {
+            "n": 38,
+            "len": 2
+          },
+          null,
+          {
+            "n": 41,
+            "len": 2
+          },
+          null,
+          {
+            "n": 41,
+            "len": 2
+          },
+          null,
+          {
+            "n": 38,
+            "len": 2
+          },
+          null,
+          {
+            "n": 34,
+            "len": 4
+          },
+          null,
+          null,
+          null
         ],
-        bassCutoff: [
-          420, 620, 920, 520,
-          700, 1050, 1280, 960,
-          680, 500, 480, 760,
-          1120, 1380, 900, 620
+        "bassCutoff": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          1380,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          860,
+          1160,
+          1160
         ],
-        pad: [
-          note(57, 8), null, null, null, null, null, null, null,
-          note(60, 8), null, null, null, null, null, null, null
+        "pad": [
+          {
+            "n": 50,
+            "len": 8
+          },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
         ],
-        drums: {
-          kick:  [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
-          snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
-          ghost: [0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1],
-          chh:   [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1],
-          ohh:   [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+        "drums": {
+          "kick": [
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "snare": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          "ghost": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1
+          ],
+          "chh": [
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          "ohh": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0
+          ]
         }
       },
-      B: {
-        lead: [
-          note(65, 2), null, note(69, 2), null,
-          note(72, 2), null, note(74, 1), note(72, 2),
-          null, note(69, 2), null, note(72, 1),
-          note(74, 2), null, note(71, 2), null
+      "B": {
+        "lead": [
+          null,
+          null,
+          {
+            "n": 77,
+            "len": 2
+          },
+          null,
+          {
+            "n": 74,
+            "len": 2
+          },
+          null,
+          {
+            "n": 76,
+            "len": 2
+          },
+          null,
+          null,
+          null,
+          {
+            "n": 76,
+            "len": 2
+          },
+          null,
+          null,
+          null,
+          {
+            "n": 70,
+            "len": 2
+          },
+          null
         ],
-        bass: [
-          note(29, 3), null, null, note(29, 3),
-          null, null, note(41, 4), null,
-          null, null, note(29, 4), null,
-          null, null, note(31, 2), null
+        "bass": [
+          {
+            "n": 38,
+            "len": 4
+          },
+          null,
+          null,
+          null,
+          {
+            "n": 38,
+            "len": 2
+          },
+          null,
+          {
+            "n": 41,
+            "len": 2
+          },
+          null,
+          {
+            "n": 41,
+            "len": 2
+          },
+          null,
+          {
+            "n": 38,
+            "len": 2
+          },
+          null,
+          {
+            "n": 33,
+            "len": 2
+          },
+          null,
+          {
+            "n": 33,
+            "len": 2
+          },
+          null
         ],
-        bassCutoff: [
-          380, 560, 860, 480,
-          720, 1020, 1320, 980,
-          720, 520, 460, 740,
-          1040, 1280, 920, 600
+        "bassCutoff": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
         ],
-        pad: [
-          note(53, 8), null, null, null, null, null, null, null,
-          note(55, 8), null, null, null, null, null, null, null
+        "pad": [
+          {
+            "n": 57,
+            "len": 8
+          },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
         ],
-        drums: {
-          kick:  [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
-          snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
-          ghost: [0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0],
-          chh:   [1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 0],
-          ohh:   [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+        "drums": {
+          "kick": [
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "snare": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          "ghost": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1
+          ],
+          "chh": [
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          "ohh": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0
+          ]
         }
       },
-      C: {
-        lead: [
-          note(72, 2), null, note(76, 2), null,
-          note(79, 2), null, note(76, 1), note(74, 1),
-          note(72, 2), null, note(71, 2), null,
-          note(74, 2), null, note(76, 2), null
+      "C": {
+        "lead": [
+          null,
+          null,
+          {
+            "n": 77,
+            "len": 2
+          },
+          null,
+          {
+            "n": 74,
+            "len": 2
+          },
+          null,
+          {
+            "n": 76,
+            "len": 2
+          },
+          null,
+          null,
+          null,
+          {
+            "n": 76,
+            "len": 2
+          },
+          null,
+          {
+            "n": 81,
+            "len": 2
+          },
+          null,
+          {
+            "n": 79,
+            "len": 2
+          },
+          null
         ],
-        bass: [
-          note(36, 3), null, null, note(36, 3),
-          null, null, note(31, 4), null,
-          null, null, note(31, 2), null,
-          note(28, 2), null, note(31, 2), null
+        "bass": [
+          {
+            "n": 38,
+            "len": 4
+          },
+          null,
+          null,
+          null,
+          {
+            "n": 38,
+            "len": 2
+          },
+          null,
+          {
+            "n": 41,
+            "len": 2
+          },
+          null,
+          {
+            "n": 41,
+            "len": 2
+          },
+          null,
+          {
+            "n": 38,
+            "len": 2
+          },
+          null,
+          {
+            "n": 46,
+            "len": 2
+          },
+          null,
+          {
+            "n": 46,
+            "len": 2
+          },
+          null
         ],
-        bassCutoff: [
-          540, 820, 1180, 620,
-          960, 1340, 1520, 1100,
-          780, 560, 840, 1200,
-          1480, 1720, 1280, 860
+        "bassCutoff": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          320,
+          440,
+          1070,
+          1160
         ],
-        pad: [
-          note(60, 8), null, null, null, null, null, null, null,
-          note(55, 4), null, null, null, note(52, 4), null, null, null
+        "pad": [
+          {
+            "n": 53,
+            "len": 12
+          },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
         ],
-        drums: {
-          kick:  [1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0],
-          snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0],
-          ghost: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1],
-          chh:   [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0],
-          ohh:   [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1]
+        "drums": {
+          "kick": [
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            1,
+            0,
+            1,
+            0,
+            1
+          ],
+          "snare": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          "ghost": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1
+          ],
+          "chh": [
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          "ohh": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            1,
+            1,
+            0
+          ]
         }
       },
-      D: {
-        lead: [
-          note(76, 3), null, null, note(74, 1),
-          note(72, 2), null, note(71, 2), null,
-          note(69, 2), null, note(72, 2), null,
-          note(74, 2), null, note(76, 2), null
+      "D": {
+        "lead": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
         ],
-        bass: [
-          note(33, 4), null, null, null,
-          note(33, 4), null, null, null,
-          note(31, 4), null, null, null,
-          note(28, 2), null, note(31, 2), null
+        "bass": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
         ],
-        bassCutoff: new Array(STEPS_PER_PATTERN).fill(null),
-        pad: [
-          note(57, 16), null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null
+        "bassCutoff": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
         ],
-        drums: {
-          kick:  [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0],
-          snare: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
-          ghost: [0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1],
-          chh:   [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0],
-          ohh:   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+        "pad": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "drums": {
+          "kick": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "snare": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "ghost": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "chh": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "ohh": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
         }
       }
     }
   };
 
-  function normalizeSong(rawSong) {
+  const TRACK_LIST = [
+    { id: 'custom', label: 'CUSTOM DNB' },
+    { id: 'alpine', label: 'ALPINE DNB' },
+    { id: 'neuro',  label: 'NEURO DNB' },
+    { id: 'liquid', label: 'LIQUID DNB' }
+  ];
+
+  const PRESET_SONGS = {
+    alpine: {
+      name: 'Alpine Rush DnB',
+      bpm: 172,
+      swing: 0.0,
+      volume: 0.55,
+      lead: { wave: 'square', volume: 0.56, delay: true, muted: false },
+      bass: { style: 'reese', cutoff: 680, volume: 0.78, muted: false },
+      pad: { style: 'chord', cutoff: 1450, volume: 0.44, delay: true, muted: false },
+      drums: { volume: 0.85, muted: false },
+      arrangement: ['A', 'B', 'A', 'C'],
+      patterns: {
+        A: {
+          lead: [note(69, 2), null, note(72, 2), null, note(76, 2), null, note(72, 1), note(74, 2), null, note(76, 2), null, note(79, 1), note(76, 2), null, note(72, 2), null],
+          bass: [note(33, 3), null, null, note(33, 3), null, null, note(45, 4), null, null, null, note(33, 4), null, null, null, note(36, 2), null],
+          bassCutoff: [420, 620, 920, 520, 700, 1050, 1280, 960, 680, 500, 480, 760, 1120, 1380, 900, 620],
+          pad: [note(57, 8), null, null, null, null, null, null, null, note(60, 8), null, null, null, null, null, null, null],
+          drums: {
+            kick:  [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+            snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+            ghost: [0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1],
+            chh:   [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1],
+            ohh:   [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+          }
+        },
+        B: {
+          lead: [note(65, 2), null, note(69, 2), null, note(72, 2), null, note(74, 1), note(72, 2), null, note(69, 2), null, note(72, 1), note(74, 2), null, note(71, 2), null],
+          bass: [note(29, 3), null, null, note(29, 3), null, null, note(41, 4), null, null, null, note(29, 4), null, null, null, note(31, 2), null],
+          bassCutoff: [380, 560, 860, 480, 720, 1020, 1320, 980, 720, 520, 460, 740, 1040, 1280, 920, 600],
+          pad: [note(53, 8), null, null, null, null, null, null, null, note(55, 8), null, null, null, null, null, null, null],
+          drums: {
+            kick:  [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+            snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+            ghost: [0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0],
+            chh:   [1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 0],
+            ohh:   [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+          }
+        },
+        C: {
+          lead: [note(72, 2), null, note(76, 2), null, note(79, 2), null, note(76, 1), note(74, 1), note(72, 2), null, note(71, 2), null, note(74, 2), null, note(76, 2), null],
+          bass: [note(36, 3), null, null, note(36, 3), null, null, note(31, 4), null, null, null, note(31, 2), null, note(28, 2), null, note(31, 2), null],
+          bassCutoff: [540, 820, 1180, 620, 960, 1340, 1520, 1100, 780, 560, 840, 1200, 1480, 1720, 1280, 860],
+          pad: [note(60, 8), null, null, null, null, null, null, null, note(55, 4), null, null, null, note(52, 4), null, null, null],
+          drums: {
+            kick:  [1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0],
+            snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0],
+            ghost: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1],
+            chh:   [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0],
+            ohh:   [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1]
+          }
+        },
+        D: {
+          lead: [note(76, 3), null, null, note(74, 1), note(72, 2), null, note(71, 2), null, note(69, 2), null, note(72, 2), null, note(74, 2), null, note(76, 2), null],
+          bass: [note(33, 4), null, null, null, note(33, 4), null, null, null, note(31, 4), null, null, null, note(28, 2), null, note(31, 2), null],
+          bassCutoff: new Array(STEPS_PER_PATTERN).fill(null),
+          pad: [note(57, 16), null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+          drums: {
+            kick:  [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0],
+            snare: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+            ghost: [0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1],
+            chh:   [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0],
+            ohh:   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+          }
+        }
+      }
+    },
+    neuro: {
+      name: 'Dark Neuro DnB',
+      bpm: 174,
+      swing: 0.0,
+      volume: 0.58,
+      lead: { wave: 'sawtooth', volume: 0.44, delay: true, muted: false },
+      bass: { style: 'reese', cutoff: 900, volume: 0.88, muted: false },
+      pad: { style: 'fifth', cutoff: 1100, volume: 0.36, delay: true, muted: false },
+      drums: { volume: 0.90, muted: false },
+      arrangement: ['A', 'A', 'B', 'C'],
+      patterns: {
+        A: {
+          lead: [note(62, 2), null, null, note(65, 2), null, null, note(69, 2), null, note(62, 2), null, null, note(70, 1), note(69, 2), null, note(65, 2), null],
+          bass: [note(38, 6), null, null, null, null, null, note(39, 4), null, null, null, note(38, 4), null, null, null, note(36, 2), null],
+          bassCutoff: [340, 620, 1180, 1820, 1450, 760, 480, 1120, 1980, 1200, 420, 880, 1650, 2240, 1400, 620],
+          pad: [note(50, 16), null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+          drums: {
+            kick:  [1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+            snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+            ghost: [0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1],
+            chh:   [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0],
+            ohh:   [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0]
+          }
+        },
+        B: {
+          lead: [note(62, 2), null, note(65, 2), null, note(69, 2), null, note(70, 2), null, note(69, 2), null, note(65, 2), null, note(64, 2), null, note(62, 2), null],
+          bass: [note(38, 4), null, null, null, note(41, 4), null, null, null, note(45, 4), null, null, null, note(41, 2), null, note(39, 2), null],
+          bassCutoff: [320, 950, 1650, 880, 340, 1100, 1850, 920, 320, 980, 1750, 860, 360, 1250, 2100, 1050],
+          pad: [note(50, 8), null, null, null, null, null, null, null, note(53, 8), null, null, null, null, null, null, null],
+          drums: {
+            kick:  [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+            snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+            ghost: [0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1],
+            chh:   [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1],
+            ohh:   [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+          }
+        },
+        C: {
+          lead: [note(74, 2), null, note(72, 2), null, note(70, 2), null, note(69, 2), null, note(65, 2), null, note(64, 2), null, note(62, 2), null, note(69, 2), null],
+          bass: [note(34, 6), null, null, null, null, null, note(36, 6), null, null, null, null, null, note(38, 4), null, null, null],
+          bassCutoff: [220, 260, 320, 390, 480, 580, 700, 840, 1000, 1180, 1380, 1600, 1850, 2100, 2350, 2550],
+          pad: [note(58, 8), null, null, null, null, null, null, null, note(57, 8), null, null, null, null, null, null, null],
+          drums: {
+            kick:  [1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0],
+            snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0],
+            ghost: [0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 0, 1],
+            chh:   [1, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 0, 1],
+            ohh:   [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+          }
+        },
+        D: {
+          lead: new Array(STEPS_PER_PATTERN).fill(null),
+          bass: new Array(STEPS_PER_PATTERN).fill(null),
+          bassCutoff: new Array(STEPS_PER_PATTERN).fill(null),
+          pad: new Array(STEPS_PER_PATTERN).fill(null),
+          drums: { kick: new Array(16).fill(0), snare: new Array(16).fill(0), ghost: new Array(16).fill(0), chh: new Array(16).fill(0), ohh: new Array(16).fill(0) }
+        }
+      }
+    },
+    liquid: {
+      name: 'Chill Liquid DnB',
+      bpm: 170,
+      swing: 0.08,
+      volume: 0.56,
+      lead: { wave: 'liquid', volume: 0.64, delay: true, muted: false },
+      bass: { style: 'sub', cutoff: 440, volume: 0.84, muted: false },
+      pad: { style: 'chord', cutoff: 1650, volume: 0.54, delay: true, muted: false },
+      drums: { volume: 0.78, muted: false },
+      arrangement: ['A', 'B', 'A', 'C'],
+      patterns: {
+        A: {
+          lead: [note(65, 2), null, note(68, 2), null, note(72, 2), null, note(75, 2), null, note(72, 2), null, note(68, 2), null, note(70, 2), null, note(68, 2), null],
+          bass: [note(29, 8), null, null, null, null, null, null, null, note(32, 6), null, null, null, null, null, note(34, 2), null],
+          bassCutoff: [320, 360, 420, 480, 520, 480, 420, 360, 380, 460, 560, 620, 540, 460, 520, 420],
+          pad: [note(53, 8), null, null, null, null, null, null, null, note(56, 8), null, null, null, null, null, null, null],
+          drums: {
+            kick:  [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+            snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+            ghost: [0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1],
+            chh:   [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1],
+            ohh:   [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+          }
+        },
+        B: {
+          lead: [note(68, 2), null, note(72, 2), null, note(75, 2), null, note(77, 2), null, note(75, 2), null, note(72, 2), null, note(70, 2), null, note(72, 2), null],
+          bass: [note(32, 8), null, null, null, null, null, null, null, note(34, 6), null, null, null, null, null, note(36, 2), null],
+          bassCutoff: new Array(STEPS_PER_PATTERN).fill(null),
+          pad: [note(56, 8), null, null, null, null, null, null, null, note(58, 8), null, null, null, null, null, null, null],
+          drums: {
+            kick:  [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+            snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+            ghost: [0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1],
+            chh:   [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1],
+            ohh:   [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+          }
+        },
+        C: {
+          lead: [note(77, 2), null, note(75, 2), null, note(72, 2), null, note(70, 2), null, note(68, 2), null, note(70, 2), null, note(72, 2), null, note(65, 2), null],
+          bass: [note(34, 6), null, null, null, null, null, note(36, 4), null, null, null, note(29, 6), null, null, null, null, null],
+          bassCutoff: [420, 680, 1150, 1520, 500, 780, 1280, 920, 440, 720, 1340, 1720, 560, 980, 1620, 840],
+          pad: [note(58, 8), null, null, null, null, null, null, null, note(60, 8), null, null, null, null, null, null, null],
+          drums: {
+            kick:  [1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+            snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+            ghost: [0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1],
+            chh:   [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0],
+            ohh:   [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0]
+          }
+        },
+        D: {
+          lead: new Array(STEPS_PER_PATTERN).fill(null),
+          bass: new Array(STEPS_PER_PATTERN).fill(null),
+          bassCutoff: new Array(STEPS_PER_PATTERN).fill(null),
+          pad: new Array(STEPS_PER_PATTERN).fill(null),
+          drums: { kick: new Array(16).fill(0), snare: new Array(16).fill(0), ghost: new Array(16).fill(0), chh: new Array(16).fill(0), ohh: new Array(16).fill(0) }
+        }
+      }
+    }
+  };
+
+  function getSelectedTrackId() {
+    try {
+      const saved = localStorage.getItem(TRACK_STORAGE_KEY);
+      if (saved && TRACK_LIST.some(function (t) { return t.id === saved; })) {
+        return saved;
+      }
+    } catch (_) {}
+    return 'custom';
+  }
+
+  function setSelectedTrackId(id) {
+    if (!TRACK_LIST.some(function (t) { return t.id === id; })) return getSelectedTrackId();
+    try {
+      localStorage.setItem(TRACK_STORAGE_KEY, id);
+    } catch (_) {}
+    return id;
+  }
+
+  function getTrackInfo(id) {
+    const target = id || getSelectedTrackId();
+    return TRACK_LIST.find(function (t) { return t.id === target; }) || TRACK_LIST[0];
+  }
+
+  function cycleTrack() {
+    const cur = getSelectedTrackId();
+    const idx = TRACK_LIST.findIndex(function (t) { return t.id === cur; });
+    const next = TRACK_LIST[(idx + 1) % TRACK_LIST.length];
+    setSelectedTrackId(next.id);
+    return next;
+  }
+
+  function getTrackSong(id) {
+    const target = id || getSelectedTrackId();
+    if (target === 'custom') {
+      return loadSong();
+    }
+    if (PRESET_SONGS[target]) {
+      return normalizeSong(cloneSong(PRESET_SONGS[target]));
+    }
+    return loadSong();
+  }
+
+  const normalizeSong = function normalizeSong(rawSong) {
     const base = cloneSong(DEFAULT_SONG);
     const merged = Object.assign({}, base, rawSong);
     merged.lead = Object.assign({}, base.lead, rawSong.lead || {});
@@ -220,9 +1095,8 @@
       if (!Array.isArray(p.bassCutoff)) p.bassCutoff = new Array(STEPS_PER_PATTERN).fill(null);
     });
     return merged;
-  }
-
-  function loadSong() {
+  };
+  const loadSong = function loadSong() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return cloneSong(DEFAULT_SONG);
@@ -234,28 +1108,23 @@
       // Ignore storage errors
     }
     return cloneSong(DEFAULT_SONG);
-  }
-
-  function saveSong(song) {
+  };
+  const saveSong = function saveSong(song) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(song));
       return true;
     } catch (_) {
       return false;
     }
-  }
-
-  function resetSavedSong() {
+  };
+  const resetSavedSong = function resetSavedSong() {
     try {
       localStorage.removeItem(STORAGE_KEY);
     } catch (_) {}
     return cloneSong(DEFAULT_SONG);
-  }
+  };
 
-  /**
-   * Lookahead Web Audio Music Player
-   */
-  class MusicPlayer {
+  const MusicPlayer = class MusicPlayer {
     constructor(song) {
       this.song = song ? normalizeSong(song) : loadSong();
       this.ctx = null;
@@ -842,19 +1711,12 @@
       osc.start(t);
       osc.stop(t + dur + 0.06);
     }
-  }
+  };
 
   global.MusicEngine = {
-    STORAGE_KEY,
-    STEPS_PER_PATTERN,
-    DEFAULT_SONG,
-    cloneSong,
-    normalizeSong,
-    parseNoteSlot,
-    loadSong,
-    saveSong,
-    resetSavedSong,
-    midiToFreq,
-    MusicPlayer
+    STORAGE_KEY, TRACK_STORAGE_KEY, STEPS_PER_PATTERN, DEFAULT_SONG, PRESET_SONGS, TRACK_LIST,
+    cloneSong, normalizeSong, parseNoteSlot, loadSong, saveSong, resetSavedSong,
+    getSelectedTrackId, setSelectedTrackId, getTrackInfo, cycleTrack, getTrackSong,
+    midiToFreq, MusicPlayer
   };
 })(window);
