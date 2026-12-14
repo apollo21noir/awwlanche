@@ -452,6 +452,70 @@
       '.cc..cc',
       'ccc.ccc',
       '.c...c.'
+    ],
+
+    // Mobile controls ON icon (7x9)
+    phoneOn: [
+      '.kkkkk.',
+      'kcccccK',
+      'kcwwwck',
+      'kccccck',
+      'kccccck',
+      'kccccck',
+      'kKKKKKk',
+      'kKKwKKk',
+      '.kkkkk.'
+    ],
+
+    // Mobile controls OFF icon (7x9)
+    phoneOff: [
+      '.kkkkk.',
+      'kdddddK',
+      'kdggddk',
+      'kdddddk',
+      'kdddddk',
+      'kdddddk',
+      'kKKKKKk',
+      'kKKgKKk',
+      '.kkkkk.'
+    ],
+
+    // Crisp 7x7 directional arrow icons for mobile grab D-pad
+    arrowUp: [
+      '...w...',
+      '..www..',
+      '.wwwww.',
+      'wwwwwww',
+      '..www..',
+      '..www..',
+      '..www..'
+    ],
+    arrowDown: [
+      '..www..',
+      '..www..',
+      '..www..',
+      'wwwwwww',
+      '.wwwww.',
+      '..www..',
+      '...w...'
+    ],
+    arrowLeft: [
+      '...w...',
+      '..ww...',
+      '.wwwwww',
+      'wwwwwww',
+      '.wwwwww',
+      '..ww...',
+      '...w...'
+    ],
+    arrowRight: [
+      '...w...',
+      '...ww..',
+      'wwwwww.',
+      'wwwwwww',
+      'wwwwww.',
+      '...ww..',
+      '...w...'
     ]
   };
 

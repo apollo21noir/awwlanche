@@ -44,12 +44,45 @@
   const MAX_COMBO_MULT = 5;         // max combo multiplier (X1..X5)
   const RECENT_TRICK_WINDOW = 3;    // number of recent tricks checked for repetition decay
 
-  // LocalStorage key
+  // LocalStorage keys
   const HIGHSCORE_KEY = 'lavina_snowboard_highscore_v1';
+  const MOBILE_CTRL_KEY = 'awwlanche_mobile_controls_v1';
 
   // UI button hitboxes in 320x180 virtual pixels
   const MUTE_BTN = { x: WIDTH - 20, y: 5, w: 15, h: 13 };
-  const TRACK_BTN = { x: WIDTH - 103, y: 5, w: 80, h: 13 };
+  const PHONE_BTN = { x: WIDTH - 37, y: 5, w: 14, h: 13 };
+  const TRACK_BTN = { x: WIDTH - 118, y: 5, w: 78, h: 13 };
+
+  // On-screen mobile touch controls (bottom-left grab D-pad + bottom-right jump/flip pad)
+  const MOBILE_GRAB_BTNS = [
+    { code: 'ArrowUp',    icon: 'arrowUp',    x: 28, y: 114, w: 22, h: 19, color: '#4ef2ff' },
+    { code: 'ArrowLeft',  icon: 'arrowLeft',  x: 6,  y: 134, w: 22, h: 19, color: '#a8ff3e' },
+    { code: 'ArrowRight', icon: 'arrowRight', x: 50, y: 134, w: 22, h: 19, color: '#ffae42' },
+    { code: 'ArrowDown',  icon: 'arrowDown',  x: 28, y: 154, w: 22, h: 19, color: '#ff70e0' }
+  ];
+  const MOBILE_JUMP_BTN = { x: WIDTH - 58, y: 134, w: 52, h: 38 };
+
+  function loadMobileControlsEnabled() {
+    try {
+      const saved = localStorage.getItem(MOBILE_CTRL_KEY);
+      if (saved === '1') return true;
+      if (saved === '0') return false;
+    } catch (_) {}
+    // Auto-enable on touch-primary devices if user hasn't explicitly chosen yet
+    try {
+      return Boolean(global.matchMedia && global.matchMedia('(pointer: coarse)').matches);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function saveMobileControlsEnabled(enabled) {
+    try {
+      localStorage.setItem(MOBILE_CTRL_KEY, enabled ? '1' : '0');
+    } catch (_) {}
+  }
+
+  let mobileControlsEnabled = loadMobileControlsEnabled();
   let trackFlashTimer = 0;
 
   // Game States
@@ -190,16 +223,28 @@
   let gameOverCooldown = 0;
   let gameOverReason = '';
 
-  // Input state
+  // Input state (supports simultaneous keyboard + multi-touch pointers!)
   const input = {
     holding: false,
     justPressed: false,
     holdDuration: 0,
-    grabStack: [] // Active arrow keys in press order
+    spaceHeld: false,
+    actionPointers: new Set(),
+    keyGrabStack: [],          // Active keyboard arrow keys in press order
+    touchGrabPointers: new Map() // pointerId -> Arrow key code
   };
 
+  function syncActionHolding() {
+    input.holding = input.spaceHeld || input.actionPointers.size > 0;
+  }
+
   function getHeldGrabKey() {
-    return input.grabStack.length > 0 ? input.grabStack[input.grabStack.length - 1] : null;
+    if (input.touchGrabPointers.size > 0) {
+      let last = null;
+      input.touchGrabPointers.forEach(function (code) { last = code; });
+      return last;
+    }
+    return input.keyGrabStack.length > 0 ? input.keyGrabStack[input.keyGrabStack.length - 1] : null;
   }
 
   // Player state
@@ -360,6 +405,9 @@
     input.justPressed = false;
     input.holding = false;
     input.holdDuration = 0;
+    input.spaceHeld = false;
+    input.actionPointers.clear();
+    input.touchGrabPointers.clear();
     audio.startMusic();
   }
 
@@ -1376,14 +1424,17 @@
     // Crisp un-shaken HUD & overlays
     if (gameState === STATE.TITLE) {
       drawTitleOverlay();
+      if (mobileControlsEnabled) drawMobileControls(0.55);
     } else if (gameState === STATE.PLAYING) {
       drawPlayingHUD();
+      if (mobileControlsEnabled) drawMobileControls(1.0);
     } else if (gameState === STATE.GAME_OVER) {
       drawPlayingHUD();
       drawGameOverOverlay();
     }
 
     drawTrackButton();
+    drawPhoneButton();
     drawMuteButton();
   }
 
@@ -1796,6 +1847,73 @@
     });
   }
 
+  function drawPhoneButton() {
+    const b = PHONE_BTN;
+    ctx.fillStyle = mobileControlsEnabled ? 'rgba(24, 62, 96, 0.85)' : 'rgba(13, 24, 43, 0.72)';
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.strokeStyle = mobileControlsEnabled ? '#4ef2ff' : '#7da7d1';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
+
+    const icon = mobileControlsEnabled ? 'phoneOn' : 'phoneOff';
+    global.Sprites.drawSprite(ctx, icon, b.x + 7, b.y + 6.5, {
+      anchorX: 0.5,
+      anchorY: 0.5
+    });
+  }
+
+  function drawMobileControls(alphaScale) {
+    const activeGrabCode = getHeldGrabKey();
+    const inAir = gameState === STATE.PLAYING && !player.grounded;
+    const baseGrabAlpha = (inAir ? 0.86 : 0.48) * (alphaScale || 1);
+
+    // 1. Bottom-left 4-way Grab D-Pad
+    ctx.save();
+    for (let i = 0; i < MOBILE_GRAB_BTNS.length; i++) {
+      const btn = MOBILE_GRAB_BTNS[i];
+      const isPressed = activeGrabCode === btn.code;
+
+      ctx.globalAlpha = isPressed ? 0.96 : baseGrabAlpha;
+      ctx.fillStyle = isPressed ? 'rgba(32, 74, 118, 0.92)' : 'rgba(11, 21, 38, 0.72)';
+      ctx.fillRect(btn.x, btn.y, btn.w, btn.h);
+
+      ctx.strokeStyle = isPressed ? btn.color : (inAir ? btn.color : '#688cb3');
+      ctx.lineWidth = 1;
+      ctx.strokeRect(btn.x + 0.5, btn.y + 0.5, btn.w - 1, btn.h - 1);
+
+      global.Sprites.drawSprite(ctx, btn.icon, btn.x + btn.w * 0.5, btn.y + btn.h * 0.5, {
+        anchorX: 0.5,
+        anchorY: 0.5
+      });
+    }
+
+    // Center "GRAB" badge inside D-pad cross
+    ctx.globalAlpha = baseGrabAlpha * 0.85;
+    global.PixelFont.drawText(ctx, 'GRAB', 39, 141, {
+      align: 'center',
+      color: inAir ? '#ffe761' : '#9fd0f5',
+      scale: 1
+    });
+
+    // 2. Bottom-right Jump / Backflip Touch Button
+    const jb = MOBILE_JUMP_BTN;
+    const jumpPressed = input.holding;
+    ctx.globalAlpha = (jumpPressed ? 0.96 : 0.72) * (alphaScale || 1);
+    ctx.fillStyle = jumpPressed ? 'rgba(32, 78, 114, 0.92)' : 'rgba(11, 21, 38, 0.68)';
+    ctx.fillRect(jb.x, jb.y, jb.w, jb.h);
+    ctx.strokeStyle = jumpPressed ? '#ffe761' : '#4ef2ff';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(jb.x + 0.5, jb.y + 0.5, jb.w - 1, jb.h - 1);
+
+    const jumpLabel = (gameState === STATE.PLAYING && !player.grounded) ? 'SALTO' : 'SKOK';
+    global.PixelFont.drawText(ctx, jumpLabel, jb.x + jb.w * 0.5, jb.y + 16, {
+      align: 'center',
+      color: jumpPressed ? '#ffe761' : '#ffffff',
+      scale: 1
+    });
+    ctx.restore();
+  }
+
   function drawMuteButton() {
     const b = MUTE_BTN;
     ctx.fillStyle = 'rgba(13, 24, 43, 0.72)';
@@ -1883,7 +2001,7 @@
 
     // Avalanche danger alert if storm is surging close
     if (avalancheDisplay > 0.48 && Math.floor(globalTime * 7) % 2 === 0) {
-      global.PixelFont.drawText(ctx, '! POZOR LAVINA !', WIDTH / 2, 10, {
+      global.PixelFont.drawText(ctx, '! POZOR LAVINA !', WIDTH / 2, 23, {
         align: 'center',
         color: '#ff4d6d',
         scale: 1
@@ -2061,8 +2179,31 @@
     return isPointInRect(vx, vy, MUTE_BTN, 3);
   }
 
+  function isPointInPhone(vx, vy) {
+    return isPointInRect(vx, vy, PHONE_BTN, 2);
+  }
+
   function isPointInTrack(vx, vy) {
     return isPointInRect(vx, vy, TRACK_BTN, 2);
+  }
+
+  function hitTestMobileGrab(vx, vy) {
+    if (!mobileControlsEnabled) return null;
+    for (let i = 0; i < MOBILE_GRAB_BTNS.length; i++) {
+      if (isPointInRect(vx, vy, MOBILE_GRAB_BTNS[i], 3)) {
+        return MOBILE_GRAB_BTNS[i].code;
+      }
+    }
+    return null;
+  }
+
+  function toggleMobileControls() {
+    audio.unlock();
+    mobileControlsEnabled = !mobileControlsEnabled;
+    saveMobileControlsEnabled(mobileControlsEnabled);
+    if (!mobileControlsEnabled) {
+      input.touchGrabPointers.clear();
+    }
   }
 
   function switchMusicTrack() {
@@ -2071,28 +2212,25 @@
     trackFlashTimer = 0.85;
   }
 
-  function onActionDown() {
+  function triggerActionPress() {
     audio.unlock();
     if (!input.holding) {
       input.justPressed = true;
     }
-    input.holding = true;
-  }
-
-  function onActionUp() {
-    input.holding = false;
+    syncActionHolding();
   }
 
   global.addEventListener('keydown', function (e) {
     if (e.code === 'Space' || e.key === ' ') {
       e.preventDefault();
       if (!e.repeat) {
-        onActionDown();
+        input.spaceHeld = true;
+        triggerActionPress();
       }
     } else if (GRABS[e.code]) {
       e.preventDefault();
-      if (input.grabStack.indexOf(e.code) === -1) {
-        input.grabStack.push(e.code);
+      if (input.keyGrabStack.indexOf(e.code) === -1) {
+        input.keyGrabStack.push(e.code);
       }
     } else if (e.code === 'KeyM' || e.key === 'm' || e.key === 'M') {
       audio.unlock();
@@ -2108,11 +2246,12 @@
   global.addEventListener('keyup', function (e) {
     if (e.code === 'Space' || e.key === ' ') {
       e.preventDefault();
-      onActionUp();
+      input.spaceHeld = false;
+      syncActionHolding();
     } else if (GRABS[e.code]) {
       e.preventDefault();
-      const idx = input.grabStack.indexOf(e.code);
-      if (idx !== -1) input.grabStack.splice(idx, 1);
+      const idx = input.keyGrabStack.indexOf(e.code);
+      if (idx !== -1) input.keyGrabStack.splice(idx, 1);
     }
   });
 
@@ -2124,24 +2263,59 @@
       audio.toggleMute();
       return;
     }
+    if (isPointInPhone(pos.x, pos.y)) {
+      toggleMobileControls();
+      return;
+    }
     if (isPointInTrack(pos.x, pos.y)) {
       switchMusicTrack();
       return;
     }
-    onActionDown();
+
+    // While playing with mobile controls ON, left D-pad controls grabs independently via pointerId
+    if (gameState === STATE.PLAYING && mobileControlsEnabled) {
+      const grabCode = hitTestMobileGrab(pos.x, pos.y);
+      if (grabCode) {
+        audio.unlock();
+        input.touchGrabPointers.set(e.pointerId, grabCode);
+        return;
+      }
+    }
+
+    input.actionPointers.add(e.pointerId);
+    triggerActionPress();
   });
 
-  global.addEventListener('pointerup', function () {
-    onActionUp();
+  canvas.addEventListener('pointermove', function (e) {
+    if (!input.touchGrabPointers.has(e.pointerId)) return;
+    const pos = clientToVirtual(e.clientX, e.clientY);
+    const grabCode = hitTestMobileGrab(pos.x, pos.y);
+    if (grabCode) {
+      input.touchGrabPointers.set(e.pointerId, grabCode);
+    } else {
+      input.touchGrabPointers.delete(e.pointerId);
+    }
   });
 
-  global.addEventListener('pointercancel', function () {
-    onActionUp();
-  });
+  function releasePointer(e) {
+    if (input.touchGrabPointers.has(e.pointerId)) {
+      input.touchGrabPointers.delete(e.pointerId);
+    }
+    if (input.actionPointers.has(e.pointerId)) {
+      input.actionPointers.delete(e.pointerId);
+      syncActionHolding();
+    }
+  }
+
+  global.addEventListener('pointerup', releasePointer);
+  global.addEventListener('pointercancel', releasePointer);
 
   global.addEventListener('blur', function () {
-    input.holding = false;
-    input.grabStack.length = 0;
+    input.spaceHeld = false;
+    input.actionPointers.clear();
+    input.keyGrabStack.length = 0;
+    input.touchGrabPointers.clear();
+    syncActionHolding();
   });
 
   // --- Main Frame-Rate Independent Loop (requestAnimationFrame + deltaTime) ---
