@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AWWLANCHE — DnB &amp; 8-bit Hudební Editor</title>
+  <link rel="stylesheet" href="music-editor.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">DNB</span>
+      <div>
+        <h1>AWWLANCHE Hudební Editor</h1>
+        <p class="subtitle">4vrstvý Web Audio DnB &amp; 8-bit sekvencer pro <code>music.js</code></p>
+      </div>
+    </div>
+
+    <div class="transport">
+      <button id="btn-play" class="btn btn-play" title="Přehrát / Zastavit (Mezerník)">▶ Přehrát</button>
+      <button id="btn-loop-mode" class="btn btn-secondary" title="Přepnout mezi smyčkou celé skladby a aktuálního patternu">🔁 Celá skladba</button>
+
+      <div class="bpm-box">
+        <label for="input-bpm">BPM</label>
+        <input id="input-bpm" type="number" min="80" max="210" value="172">
+        <div class="bpm-chips">
+          <button class="chip" data-bpm="172">172</button>
+          <button class="chip" data-bpm="174">174</button>
+          <button class="chip" data-bpm="160">160</button>
+          <button class="chip" data-bpm="140">140</button>
+        </div>
+      </div>
+
+      <label class="mini-slider" title="Celková hlasitost hudby">
+        <span>Vol</span>
+        <input id="range-master-vol" type="range" min="0" max="1" step="0.02" value="0.55">
+      </label>
+
+      <label class="mini-slider" title="Groove / Swing 16tin">
+        <span>Swing</span>
+        <input id="range-swing" type="range" min="0" max="0.5" step="0.05" value="0">
+      </label>
+    </div>
+
+    <div class="top-actions">
+      <button id="btn-copy-song" class="btn btn-secondary" title="Zkopíruje JS objekt skladby">Kopírovat JS</button>
+      <button id="btn-download-js" class="btn btn-secondary" title="Stáhne kompletní aktualizovaný music.js">Stáhnout music.js</button>
+      <a href="index.html" target="_blank" rel="noopener" class="btn btn-primary" title="Otevře hru s tvou uloženou skladbou">Otestovat ve hře ↗</a>
+    </div>
+  </header>
+
+  <!-- Pattern & Arrangement Control Bar -->
+  <section class="session-bar">
+    <div class="session-group">
+      <span class="group-label">Pattern:</span>
+      <div class="pattern-tabs" id="pattern-tabs">
+        <button class="pat-tab active" data-pat="A">A</button>
+        <button class="pat-tab" data-pat="B">B</button>
+        <button class="pat-tab" data-pat="C">C</button>
+        <button class="pat-tab" data-pat="D">D</button>
+      </div>
+      <button id="btn-copy-pat" class="btn btn-small" title="Zkopíruje aktuální pattern do jiného slotu">Duplikovat…</button>
+      <button id="btn-clear-pat" class="btn btn-small btn-ghost" title="Vymaže všechny stopy aktuálního patternu">Vyčistit</button>
+    </div>
+
+    <div class="session-sep"></div>
+
+    <div class="session-group arr-group">
+      <span class="group-label">Aranžmá:</span>
+      <div class="arrangement-strip" id="arrangement-strip"></div>
+      <button id="btn-arr-add" class="btn btn-small" title="Přidat takt do skladby">+ Takt</button>
+      <button id="btn-arr-rem" class="btn btn-small btn-ghost" title="Odebrat poslední takt">− Takt</button>
+    </div>
+
+    <div class="session-sep"></div>
+
+    <div class="session-group">
+      <span class="group-label">Stupnice:</span>
+      <select id="select-scale" class="select-input">
+        <option value="Am" selected>A moll (DnB)</option>
+        <option value="Fm">F moll (Liquid)</option>
+        <option value="Dm">D moll (Neuro)</option>
+        <option value="Em">E moll (Arcade)</option>
+        <option value="chromatic">Chromatická (všechny tóny)</option>
+      </select>
+
+      <select id="select-preset" class="select-input" title="Načíst startovací šablonu">
+        <option value="">Šablona skladby…</option>
+        <option value="alpine">Alpine Rush DnB (výchozí)</option>
+        <option value="neuro">Dark Neuro DnB (174 BPM)</option>
+        <option value="liquid">Chill Liquid DnB (170 BPM)</option>
+        <option value="empty">Prázdný projekt (172 BPM)</option>
+      </select>
+
+      <span id="save-status" class="save-badge">Uloženo pro hru ✓</span>
+    </div>
+  </section>
+
+  <!-- Main Studio Sequencer Area -->
+  <main class="studio">
+    <!-- Track 1: DnB Breakbeat Drums -->
+    <section class="track-card" id="track-drums">
+      <div class="track-header">
+        <div class="track-title">
+          <span class="track-dot dot-drums"></span>
+          <h2>1. Bicí (DnB Breakbeat)</h2>
+          <button class="btn btn-small mute-btn" data-track="drums">M</button>
+          <input class="track-vol" data-track="drums" type="range" min="0" max="1" step="0.02" value="0.85" title="Hlasitost bicích">
+        </div>
+        <div class="track-controls">
+          <span class="group-label">Rychlý beat:</span>
+          <button class="btn btn-small beat-preset" data-beat="twostep">Two-Step</button>
+          <button class="btn btn-small beat-preset" data-beat="amen">Amen Roll</button>
+          <button class="btn btn-small beat-preset" data-beat="jungle">Jungle</button>
+          <button class="btn btn-small beat-preset" data-beat="halftime">Half-Time</button>
+          <button class="btn btn-small btn-ghost beat-preset" data-beat="clear">Smazat</button>
+        </div>
+      </div>
+
+      <div class="step-ruler" id="step-ruler"></div>
+      <div class="drum-grid" id="drum-grid"></div>
+    </section>
+
+    <!-- Track 2: DnB Reese / Sub Bass + Easy Filter Automation -->
+    <section class="track-card" id="track-bass">
+      <div class="track-header">
+        <div class="track-title">
+          <span class="track-dot dot-bass"></span>
+          <h2>2. Basa (Reese / Sub)</h2>
+          <button class="btn btn-small mute-btn" data-track="bass">M</button>
+          <input class="track-vol" data-track="bass" type="range" min="0" max="1" step="0.02" value="0.78" title="Hlasitost basy">
+        </div>
+        <div class="track-controls">
+          <label class="ctrl-inline">
+            <span>Délka</span>
+            <select id="select-bass-len" class="select-input" title="Výchozí délka nové noty (lze i natáhnout tažením doprava)">
+              <option value="1">1/16</option>
+              <option value="2" selected>1/8 (2)</option>
+              <option value="3">3/16 (3)</option>
+              <option value="4">1/4 (4)</option>
+              <option value="8">1/2 (8)</option>
+            </select>
+          </label>
+          <label class="ctrl-inline">
+            <span>Zvuk</span>
+            <select id="select-bass-style" class="select-input">
+              <option value="reese">Reese DnB</option>
+              <option value="sub">Deep Sub</option>
+              <option value="acid">8-bit Acid</option>
+            </select>
+          </label>
+          <label class="ctrl-inline">
+            <span>Zákl. filtr</span>
+            <input id="range-bass-cutoff" type="range" min="160" max="2600" step="20" value="680">
+            <span id="label-bass-cutoff" class="mono-val">680 Hz</span>
+          </label>
+          <button id="btn-clear-bass" class="btn btn-small btn-ghost">Smazat basu</button>
+        </div>
+      </div>
+
+      <div class="piano-grid" id="bass-grid"></div>
+
+      <!-- Per-step Bass Filter Cutoff Automation Lane -->
+      <div class="auto-panel">
+        <div class="auto-header">
+          <div class="auto-title">
+            <span>🎛️ Automatizace filtru basy (tažením nakresli křivku • pravý klik = reset kroku)</span>
+            <span id="auto-hover-val" class="mono-val auto-readout"></span>
+          </div>
+          <div class="auto-presets">
+            <button class="btn btn-small auto-preset" data-auto="sweepUp">Sweep ↑</button>
+            <button class="btn btn-small auto-preset" data-auto="sweepDown">Drop ↓</button>
+            <button class="btn btn-small auto-preset" data-auto="wobble">Wobble ~</button>
+            <button class="btn btn-small auto-preset" data-auto="pump">DnB Pump</button>
+            <button class="btn btn-small btn-ghost auto-preset" data-auto="reset">Reset</button>
+          </div>
+        </div>
+        <div class="auto-lane" id="bass-auto-lane"></div>
+      </div>
+    </section>
+
+    <!-- Track 3: Atmospheric Pad (4th Layer!) -->
+    <section class="track-card" id="track-pad">
+      <div class="track-header">
+        <div class="track-title">
+          <span class="track-dot dot-pad"></span>
+          <h2>3. Pad (Atmosférický Synth)</h2>
+          <button class="btn btn-small mute-btn" data-track="pad">M</button>
+          <input class="track-vol" data-track="pad" type="range" min="0" max="1" step="0.02" value="0.44" title="Hlasitost padu">
+        </div>
+        <div class="track-controls">
+          <label class="ctrl-inline">
+            <span>Délka</span>
+            <select id="select-pad-len" class="select-input" title="Výchozí délka nové pad noty">
+              <option value="2">1/8 (2)</option>
+              <option value="4">1/4 (4)</option>
+              <option value="8" selected>1/2 (8)</option>
+              <option value="16">1 takt (16)</option>
+            </select>
+          </label>
+          <label class="ctrl-inline">
+            <span>Typ</span>
+            <select id="select-pad-style" class="select-input">
+              <option value="chord">Mollový akord (Liquid)</option>
+              <option value="fifth">Jungle 5th Pad</option>
+              <option value="warm">Warm Unison</option>
+              <option value="retro">8-bit Strings</option>
+            </select>
+          </label>
+          <label class="ctrl-inline">
+            <span>Filtr</span>
+            <input id="range-pad-cutoff" type="range" min="320" max="4000" step="20" value="1450">
+            <span id="label-pad-cutoff" class="mono-val">1450 Hz</span>
+          </label>
+          <label class="chk-inline">
+            <input id="chk-pad-delay" type="checkbox" checked>
+            <span>Echo</span>
+          </label>
+          <button id="btn-clear-pad" class="btn btn-small btn-ghost">Smazat pad</button>
+        </div>
+      </div>
+      <div class="piano-grid" id="pad-grid"></div>
+    </section>
+
+    <!-- Track 4: Synth Lead / Melody -->
+    <section class="track-card" id="track-lead">
+      <div class="track-header">
+        <div class="track-title">
+          <span class="track-dot dot-lead"></span>
+          <h2>4. Melodie / Lead Synth</h2>
+          <button class="btn btn-small mute-btn" data-track="lead">M</button>
+          <input class="track-vol" data-track="lead" type="range" min="0" max="1" step="0.02" value="0.56" title="Hlasitost melodie">
+        </div>
+        <div class="track-controls">
+          <label class="ctrl-inline">
+            <span>Délka</span>
+            <select id="select-lead-len" class="select-input" title="Výchozí délka nové noty melodie">
+              <option value="1">1/16</option>
+              <option value="2" selected>1/8 (2)</option>
+              <option value="4">1/4 (4)</option>
+              <option value="8">1/2 (8)</option>
+            </select>
+          </label>
+          <label class="ctrl-inline">
+            <span>Vlna</span>
+            <select id="select-lead-wave" class="select-input">
+              <option value="square">8-bit Square</option>
+              <option value="sawtooth">Retro Saw</option>
+              <option value="liquid">Liquid Pluck</option>
+              <option value="triangle">Soft Triangle</option>
+            </select>
+          </label>
+          <label class="chk-inline">
+            <input id="chk-lead-delay" type="checkbox" checked>
+            <span>Echo (Delay)</span>
+          </label>
+          <button id="btn-clear-lead" class="btn btn-small btn-ghost">Smazat melodii</button>
+        </div>
+      </div>
+      <div class="piano-grid" id="lead-grid"></div>
+    </section>
+  </main>
+
+  <footer class="footerbar">
+    <span>Tip: <strong>Klik + táhni doprava</strong> natáhne délku noty přes více 16tin • <strong>Pravý klik</strong> smaže notu • <strong>Mezerník</strong> Play/Stop</span>
+    <span class="footer-links">
+      <a href="editor.html" target="_blank" rel="noopener">Sprite Editor</a>
+      <span>•</span>
+      <a href="index.html" target="_blank" rel="noopener">Hrát AWWLANCHE</a>
+    </span>
+  </footer>
+
+  <div id="toast" class="toast" aria-live="polite"></div>
+
+  <script src="music.js"></script>
+  <script src="music-editor.js"></script>
+</body>
+</html>

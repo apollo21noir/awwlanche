@@ -1,0 +1,385 @@
+/**
+ * Procedural 8-bit Web Audio API sound engine (zero external audio files).
+ * Generates snow carving hiss, avalanche rumble, jump/ramp sweeps, flip chimes,
+ * bonus pickups, obstacle graze, and crash effects.
+ */
+(function (global) {
+  'use strict';
+
+  const STORAGE_MUTE_KEY = 'lavina_snowboard_muted';
+
+  class AudioEngine {
+    constructor() {
+      this.ctx = null;
+      this.masterGain = null;
+      this.noiseBuffer = null;
+
+      // Continuous loop nodes
+      this.snowGain = null;
+      this.snowFilter = null;
+      this.avalancheGain = null;
+      this.avalancheFilter = null;
+
+      this.muted = this._loadMuted();
+      this.musicMuted = false;
+      this.music = global.MusicEngine ? new global.MusicEngine.MusicPlayer() : null;
+      this.initialized = false;
+    }
+
+    _loadMuted() {
+      try {
+        return localStorage.getItem(STORAGE_MUTE_KEY) === '1';
+      } catch (_) {
+        return false;
+      }
+    }
+
+    _saveMuted() {
+      try {
+        localStorage.setItem(STORAGE_MUTE_KEY, this.muted ? '1' : '0');
+      } catch (_) {
+        // Ignore storage errors in restricted contexts
+      }
+    }
+
+    unlock() {
+      if (!this.initialized) {
+        const AudioCtx = global.AudioContext || global.webkitAudioContext;
+        if (!AudioCtx) return;
+
+        this.ctx = new AudioCtx();
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = this.muted ? 0 : 0.45;
+        this.masterGain.connect(this.ctx.destination);
+
+        this.noiseBuffer = this._createNoiseBuffer(2.0);
+        this._setupContinuousLoops();
+        if (this.music) {
+          this.music.attachContext(this.ctx, this.masterGain);
+          this.music.setMuted(this.musicMuted);
+        }
+        this.initialized = true;
+      }
+
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(function () {});
+      }
+    }
+
+    _createNoiseBuffer(seconds) {
+      const length = Math.floor(this.ctx.sampleRate * seconds);
+      const buffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      return buffer;
+    }
+
+    _setupContinuousLoops() {
+      // 1. Snow carving hiss (bandpass-filtered white noise)
+      const snowSrc = this.ctx.createBufferSource();
+      snowSrc.buffer = this.noiseBuffer;
+      snowSrc.loop = true;
+
+      this.snowFilter = this.ctx.createBiquadFilter();
+      this.snowFilter.type = 'bandpass';
+      this.snowFilter.frequency.value = 1400;
+      this.snowFilter.Q.value = 1.1;
+
+      this.snowGain = this.ctx.createGain();
+      this.snowGain.gain.value = 0;
+
+      snowSrc.connect(this.snowFilter);
+      this.snowFilter.connect(this.snowGain);
+      this.snowGain.connect(this.masterGain);
+      snowSrc.start();
+
+      // 2. Distant avalanche rumble (lowpass-filtered white noise)
+      const avSrc = this.ctx.createBufferSource();
+      avSrc.buffer = this.noiseBuffer;
+      avSrc.loop = true;
+
+      this.avalancheFilter = this.ctx.createBiquadFilter();
+      this.avalancheFilter.type = 'lowpass';
+      this.avalancheFilter.frequency.value = 210;
+      this.avalancheFilter.Q.value = 1.6;
+
+      this.avalancheGain = this.ctx.createGain();
+      this.avalancheGain.gain.value = 0;
+
+      avSrc.connect(this.avalancheFilter);
+      this.avalancheFilter.connect(this.avalancheGain);
+      this.avalancheGain.connect(this.masterGain);
+      avSrc.start();
+    }
+
+    toggleMute() {
+      this.muted = !this.muted;
+      this._saveMuted();
+      if (this.masterGain && this.ctx) {
+        this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.45, this.ctx.currentTime, 0.02);
+      }
+      return this.muted;
+    }
+
+    isMuted() {
+      return this.muted;
+    }
+
+    startMusic() {
+      if (!this.initialized || !this.music) return;
+      if (global.MusicEngine) {
+        this.music.setSong(global.MusicEngine.loadSong());
+      }
+      this.music.setMuted(this.musicMuted);
+      this.music.start(true);
+    }
+
+    stopMusic() {
+      if (this.music) {
+        this.music.stop();
+      }
+    }
+
+    toggleMusic() {
+      this.musicMuted = !this.musicMuted;
+      if (this.music) {
+        this.music.setMuted(this.musicMuted);
+      }
+      return this.musicMuted;
+    }
+
+    updateContinuous(isPlaying, isGrounded, speedRatio, avalancheThreat) {
+      if (!this.initialized || !this.ctx) return;
+      const now = this.ctx.currentTime;
+
+      if (this.music && isPlaying) {
+        this.music.setTempoScale(1.0 + speedRatio * 0.045);
+      }
+
+      const targetSnow = isPlaying && isGrounded ? 0.09 + speedRatio * 0.08 : 0;
+      const targetSnowFreq = 1100 + speedRatio * 1200;
+      this.snowGain.gain.setTargetAtTime(targetSnow, now, 0.04);
+      this.snowFilter.frequency.setTargetAtTime(targetSnowFreq, now, 0.06);
+
+      const targetAv = isPlaying ? Math.max(0.015, avalancheThreat * 0.24) : 0;
+      const targetAvFreq = 150 + avalancheThreat * 320;
+      this.avalancheGain.gain.setTargetAtTime(targetAv, now, 0.08);
+      this.avalancheFilter.frequency.setTargetAtTime(targetAvFreq, now, 0.08);
+    }
+
+    playJump() {
+      if (!this.initialized || this.muted) return;
+      const now = this.ctx.currentTime;
+
+      // Retro rising square/triangle pitch sweep
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.exponentialRampToValueAtTime(520, now + 0.11);
+
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.13);
+
+      // Tiny crisp snow pop
+      this._playNoiseBurst(0.06, 2200, 'highpass', 0.08);
+    }
+
+    playRampBoost(isSuper) {
+      if (!this.initialized || this.muted) return;
+      const now = this.ctx.currentTime;
+
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(isSuper ? 260 : 220, now);
+      osc.frequency.exponentialRampToValueAtTime(isSuper ? 920 : 720, now + 0.18);
+
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.21);
+
+      this._playNoiseBurst(0.12, 1600, 'bandpass', 0.12);
+    }
+
+    playFlipTick(flipNumber) {
+      if (!this.initialized || this.muted) return;
+      const now = this.ctx.currentTime;
+      const baseFreq = 440 * Math.pow(1.25, Math.min(flipNumber, 4));
+
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(baseFreq, now);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.4, now + 0.09);
+
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.12);
+    }
+
+    playGrabLock(grabCount) {
+      if (!this.initialized || this.muted) return;
+      const now = this.ctx.currentTime;
+      const base = grabCount > 1 ? 740 : 587.33; // D5 -> F#5 or F#5 -> B5
+      this._playTone(base, now, 0.05, 'square', 0.14);
+      this._playTone(base * 1.25, now + 0.045, 0.08, 'triangle', 0.16);
+    }
+
+    playLand(isRough, flips, hadGrab) {
+      if (!this.initialized || this.muted) return;
+      const now = this.ctx.currentTime;
+
+      // Snow thump
+      this._playNoiseBurst(isRough ? 0.18 : 0.1, isRough ? 700 : 1200, 'lowpass', isRough ? 0.28 : 0.18);
+
+      const thump = this.ctx.createOscillator();
+      const thumpGain = this.ctx.createGain();
+      thump.type = 'triangle';
+      thump.frequency.setValueAtTime(isRough ? 110 : 140, now);
+      thump.frequency.exponentialRampToValueAtTime(42, now + 0.1);
+
+      thumpGain.gain.setValueAtTime(isRough ? 0.28 : 0.16, now);
+      thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+
+      thump.connect(thumpGain);
+      thumpGain.connect(this.masterGain);
+      thump.start(now);
+      thump.stop(now + 0.12);
+
+      // Celebratory 8-bit arpeggio if rider stomped a backflip and/or grab
+      if (!isRough && (flips > 0 || hadGrab)) {
+        let notes;
+        if (flips > 0 && hadGrab) {
+          notes = [523.25, 659.25, 783.99, 987.77, 1046.5];
+        } else if (flips >= 2) {
+          notes = [523.25, 659.25, 783.99, 1046.5];
+        } else if (flips === 1) {
+          notes = [523.25, 659.25, 783.99];
+        } else {
+          notes = [440, 554.37, 659.25];
+        }
+        notes.forEach((freq, idx) => {
+          this._playTone(freq, now + idx * 0.05, 0.09, 'square', 0.14);
+        });
+      }
+    }
+
+    playCoin() {
+      if (!this.initialized || this.muted) return;
+      const now = this.ctx.currentTime;
+      // Classic 8-bit coin ding (B5 -> E6)
+      this._playTone(987.77, now, 0.065, 'square', 0.16);
+      this._playTone(1318.51, now + 0.06, 0.16, 'square', 0.16);
+    }
+
+    playEnergyCan() {
+      if (!this.initialized || this.muted) return;
+      const now = this.ctx.currentTime;
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((freq, i) => {
+        this._playTone(freq, now + i * 0.045, 0.085, 'square', 0.15);
+      });
+    }
+
+    playGraze() {
+      if (!this.initialized || this.muted) return;
+      const now = this.ctx.currentTime;
+      this._playNoiseBurst(0.14, 1500, 'bandpass', 0.25);
+
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.exponentialRampToValueAtTime(95, now + 0.14);
+
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.16);
+    }
+
+    playCrash() {
+      if (!this.initialized || this.muted) return;
+      const now = this.ctx.currentTime;
+
+      // Impact snow explosion
+      this._playNoiseBurst(0.35, 900, 'lowpass', 0.35);
+
+      // Classic retro descending wipeout
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(260, now);
+      osc.frequency.exponentialRampToValueAtTime(48, now + 0.38);
+
+      gain.gain.setValueAtTime(0.24, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.42);
+
+      // Low sub hit
+      this._playTone(90, now, 0.18, 'square', 0.2);
+      this._playTone(62, now + 0.12, 0.24, 'square', 0.18);
+    }
+
+    _playTone(freq, startTime, duration, type, volume) {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type || 'square';
+      osc.frequency.setValueAtTime(freq, startTime);
+
+      gain.gain.setValueAtTime(volume, startTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(startTime);
+      osc.stop(startTime + duration + 0.01);
+    }
+
+    _playNoiseBurst(duration, freq, filterType, volume) {
+      const now = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = filterType || 'lowpass';
+      filter.frequency.value = freq || 1000;
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+
+      src.start(now);
+      src.stop(now + duration + 0.02);
+    }
+  }
+
+  global.AudioEngine = AudioEngine;
+})(window);

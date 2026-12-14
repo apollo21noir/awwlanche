@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AWWLANCHE — Sprite Editor</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">PX</span>
+      <div>
+        <h1>AWWLANCHE Sprite Editor</h1>
+        <p class="subtitle">Editor 2D znakových matic pro <code>sprites.js</code></p>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <span id="save-status" class="save-status">Automaticky uloženo pro náhled hry</span>
+      <button id="btn-copy-matrix" class="btn btn-secondary" title="Zkopíruje JS matici aktuálního spritu">Kopírovat matici</button>
+      <button id="btn-download-js" class="btn btn-secondary" title="Stáhne kompletní aktualizovaný soubor sprites.js">Stáhnout sprites.js</button>
+      <a href="index.html" target="_blank" rel="noopener" class="btn btn-primary" title="Otevře hru s tvými upravenými sprity">Otestovat ve hře ↗</a>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- Left Sidebar: Sprite List -->
+    <aside class="panel sidebar-left">
+      <div class="panel-header">
+        <h2>Sprity (<span id="sprite-count">0</span>)</h2>
+        <button id="btn-new-sprite" class="btn btn-small" title="Vytvořit nový sprite">+ Nový</button>
+      </div>
+
+      <div id="sprite-list" class="sprite-list"></div>
+
+      <div class="panel-footer">
+        <div class="resize-box">
+          <span class="field-label">Velikost spritu</span>
+          <div class="resize-row">
+            <input id="input-width" type="number" min="4" max="48" value="16" aria-label="Šířka">
+            <span>×</span>
+            <input id="input-height" type="number" min="4" max="48" value="16" aria-label="Výška">
+            <button id="btn-resize" class="btn btn-small">Změnit</button>
+          </div>
+        </div>
+        <div class="reset-row">
+          <button id="btn-reset-sprite" class="btn btn-small btn-ghost">Reset spritu</button>
+          <button id="btn-reset-all" class="btn btn-small btn-danger">Reset všeho</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center: Toolbar + Pixel Canvas -->
+    <main class="canvas-area">
+      <div class="toolbar">
+        <div class="tool-group" role="group" aria-label="Kreslicí nástroje">
+          <button class="tool-btn active" data-tool="pencil" title="Tužka (B) — Levé kreslí, pravé maže">✏️ Tužka</button>
+          <button class="tool-btn" data-tool="eraser" title="Guma (E)">🧽 Guma</button>
+          <button class="tool-btn" data-tool="fill" title="Výplň / Kbelík (G)">🪣 Výplň</button>
+          <button class="tool-btn" data-tool="picker" title="Kapátko (I nebo Alt+klik)">💧 Kapátko</button>
+        </div>
+
+        <div class="tool-sep"></div>
+
+        <div class="tool-group" role="group" aria-label="Úpravy">
+          <button id="btn-undo" class="tool-btn" title="Zpět (Ctrl+Z)">↶ Zpět</button>
+          <button id="btn-redo" class="tool-btn" title="Znovu (Ctrl+Y)">↷ Znovu</button>
+          <button id="btn-flip-h" class="tool-btn" title="Zrcadlit vodorovně">⇄ H</button>
+          <button id="btn-flip-v" class="tool-btn" title="Zrcadlit svisle">⇅ V</button>
+          <button id="btn-clear" class="tool-btn" title="Smazat celý sprite">🗑</button>
+        </div>
+
+        <div class="tool-sep"></div>
+
+        <div class="tool-group" role="group" aria-label="Posun o 1 px">
+          <button class="tool-btn nudge-btn" data-dx="-1" data-dy="0" title="Posunout doleva">◀</button>
+          <button class="tool-btn nudge-btn" data-dx="0" data-dy="-1" title="Posunout nahoru">▲</button>
+          <button class="tool-btn nudge-btn" data-dx="0" data-dy="1" title="Posunout dolů">▼</button>
+          <button class="tool-btn nudge-btn" data-dx="1" data-dy="0" title="Posunout doprava">▶</button>
+        </div>
+
+        <div class="tool-sep"></div>
+
+        <label class="grid-toggle">
+          <input id="chk-grid" type="checkbox" checked>
+          <span>Mřížka</span>
+        </label>
+
+        <label class="zoom-control">
+          <span>Zoom</span>
+          <input id="range-zoom" type="range" min="10" max="34" step="2" value="22">
+        </label>
+      </div>
+
+      <div class="canvas-stage">
+        <canvas id="editor-canvas"></canvas>
+      </div>
+
+      <div class="statusbar">
+        <span id="status-sprite">—</span>
+        <span id="status-coords">X: —, Y: —</span>
+        <span id="status-hint">Tip: Pravé tlačítko maže • Alt+klik nabere barvu • Ctrl+Z zpět</span>
+      </div>
+    </main>
+
+    <!-- Right Sidebar: Preview, Palette & Export Code -->
+    <aside class="panel sidebar-right">
+      <section class="card">
+        <div class="card-header">
+          <h2>Živý náhled</h2>
+          <div class="bg-pills" role="group" aria-label="Pozadí náhledu">
+            <button class="bg-pill active" data-bg="snow" title="Sníh">Sníh</button>
+            <button class="bg-pill" data-bg="sky" title="Obloha">Nebe</button>
+            <button class="bg-pill" data-bg="dark" title="Tmavé">Tma</button>
+          </div>
+        </div>
+
+        <div class="preview-box bg-snow" id="preview-box">
+          <div class="preview-item">
+            <canvas id="preview-1x"></canvas>
+            <span>1× (herní)</span>
+          </div>
+          <div class="preview-item">
+            <canvas id="preview-4x"></canvas>
+            <span id="preview-anim-label">4× náhled</span>
+          </div>
+        </div>
+
+        <div id="anim-controls" class="anim-controls hidden">
+          <button id="btn-anim-toggle" class="btn btn-small">⏸ Pozastavit animaci</button>
+          <span id="anim-frames-info" class="muted"></span>
+        </div>
+      </section>
+
+      <section class="card palette-card">
+        <div class="card-header">
+          <h2>Paleta barev</h2>
+          <button id="btn-add-color" class="btn btn-small" title="Přidat nový znak a barvu do palety">+ Barva</button>
+        </div>
+
+        <div class="active-color-bar">
+          <div id="active-swatch" class="active-swatch"></div>
+          <div class="active-color-meta">
+            <div class="active-key-line">Znak: <strong id="active-key">o</strong></div>
+            <div class="active-hex-line" id="active-hex">#ff6b2b</div>
+          </div>
+          <input id="color-picker" type="color" value="#ff6b2b" title="Upravit odstín této barvy v celé paletě">
+        </div>
+
+        <div id="palette-grid" class="palette-grid"></div>
+      </section>
+
+      <section class="card code-card">
+        <div class="card-header">
+          <h2>JS matice</h2>
+          <button id="btn-copy-inline" class="btn btn-small">Kopírovat</button>
+        </div>
+        <textarea id="code-output" readonly spellcheck="false"></textarea>
+      </section>
+    </aside>
+  </div>
+
+  <!-- Toast feedback -->
+  <div id="toast" class="toast" aria-live="polite"></div>
+
+  <script src="sprites.js"></script>
+  <script src="editor.js"></script>
+</body>
+</html>
