@@ -11,12 +11,14 @@
   <main class="stage">
     <canvas id="game" width="320" height="180" aria-label="AWWLANCHE - 2D pixelartová snowboardingová hra"></canvas>
 
-    <!-- Game Over Leaderboard Submission Bar -->
+    <!-- Game Over Leaderboard Panel (docked directly beneath the stats frame) -->
     <div id="lb-submit-bar" class="lb-submit-bar hidden" aria-label="Uložit skóre do žebříčku">
-      <input id="lb-name-input" type="text" maxlength="16" placeholder="TVOJE PŘEZDÍVKA" autocomplete="nickname">
-      <button id="lb-submit-btn" type="button" class="lb-btn lb-btn-gold">ULOŽIT SKÓRE</button>
-      <button id="lb-open-btn" type="button" class="lb-btn lb-btn-cyan">🏆 TOP 10</button>
-      <span id="lb-submit-msg" class="lb-msg"></span>
+      <div class="lb-submit-row">
+        <input id="lb-name-input" type="text" maxlength="16" placeholder="PŘEZDÍVKA" autocomplete="nickname">
+        <button id="lb-submit-btn" type="button" class="lb-btn lb-btn-gold">ULOŽIT</button>
+        <button id="lb-open-btn" type="button" class="lb-btn lb-btn-cyan">TOP 10</button>
+      </div>
+      <span id="lb-submit-msg" class="lb-msg hidden"></span>
     </div>
 
     <!-- Online Top 10 Leaderboard Modal -->

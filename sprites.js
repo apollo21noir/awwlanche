@@ -200,6 +200,78 @@
       '................'
     ],
 
+    // Diagonal Grab UP+RIGHT: Mute Grab (cross-body front hand grabs toe edge, free arm up)
+    riderGrabMute: [
+      '.....kkkk...kk..',
+      '....kKKKKk.kok..',
+      '....kppcckkoOk..',
+      'rr..kppppkoOk...',
+      '.RRkkoooOOkk....',
+      '...kkoOOoOk.....',
+      '...kbbkpok......',
+      '..kbb.kppkbbk...',
+      '..kBkkkppkkBk...',
+      '.kkkkkkkkkkkk...',
+      'klLLLLLppLLLlk..',
+      '.kkkkkkkkkkkk...',
+      '................',
+      '................'
+    ],
+
+    // Diagonal Grab UP+LEFT: Stalefish (reaching back behind heel edge, front arm extended)
+    riderGrabStalefish: [
+      '..kk...kkkk.....',
+      '.kok..kKKKKk....',
+      '.kOkk.kppcck....',
+      '..kOokppppk.rr..',
+      '...kkoooOkkRRr..',
+      '....kkoOOok.....',
+      '...kpkbbBbk.....',
+      '..kppkbb.bbk....',
+      '..kppkBk..kBk...',
+      '.kkkkkkkkkkkk...',
+      'klLLppLLLLLLlk..',
+      '.kkkkkkkkkkkk...',
+      '................',
+      '................'
+    ],
+
+    // Diagonal Grab DOWN+RIGHT: Japan Air (knees tucked up high, board pulled behind back)
+    riderGrabJapan: [
+      '.....kkkk..kkk..',
+      '....kKKKKkklLk..',
+      '.rr.kppcckkLlk..',
+      'rRRkkoooOkkLlk..',
+      '...kkoOOokpLk...',
+      '....kbbBbkppk...',
+      '...kbb..bbkLk...',
+      '...kBk...kBkk...',
+      '....kk....kk....',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................'
+    ],
+
+    // Diagonal Grab DOWN+LEFT: Roast Beef (deep split squat, hand reaching between legs)
+    riderGrabRoastbeef: [
+      '.....kkkk.......',
+      '....kKKKKk......',
+      'rr..kppcck......',
+      '.RRkkoooOkk.....',
+      '...kkoOOoOkk....',
+      '..kbbkOOokbbk...',
+      '.kbb.kppk..bbk..',
+      '.kBk.kppk..kBk..',
+      'kkkkkkkkkkkkkkk.',
+      'klLLLLppLLLLLlk.',
+      'kkkkkkkkkkkkkkk.',
+      '................',
+      '................',
+      '................'
+    ],
+
     // Tailpress (leaning back over tail, nose lifted high off the snow, 16x16)
     riderTailPress: [
       '....kkkk........',
@@ -645,6 +717,87 @@
       '.kkkkkkk.'
     ],
 
+    // Lightbulb icon (9x9) for quick-guide HUD button
+    lightbulb: [
+      '..kkkkk..',
+      '.kyywYYk.',
+      'kywyyYYYk',
+      'kyyyyyYYk',
+      '.kyyYYYk.',
+      '..kYYYk..',
+      '..kaAAk..',
+      '..kAAak..',
+      '...kkk...'
+    ],
+
+    // Bespoke 9x9 pixel icons for native Quick Guide bullets
+    iconTrick: [
+      '....k....',
+      '...kck...',
+      '..kcwck..',
+      '.kccccck.',
+      '...kck...',
+      '.kkckckk.',
+      'klllllllk',
+      '.kLLLLLk.',
+      '..kkkkk..'
+    ],
+    iconFresh: [
+      '....k....',
+      '...kvk...',
+      '.k.kwk.k.',
+      'kykvwvkYk',
+      '.kvwwwvk.',
+      'kykvwvkYk',
+      '.k.kyk.k.',
+      '...kYk...',
+      '....k....'
+    ],
+    iconPress: [
+      '......kk.',
+      '.....kllk',
+      '....kllLk',
+      '...kllLk.',
+      '..kllLk..',
+      '.kllLk.w.',
+      'kllLk.w.w',
+      '.kkk.www.',
+      'sssssssss'
+    ],
+    iconHazard: [
+      '...k.....',
+      '..kwk....',
+      '.kw32k...',
+      '.k3221k..',
+      'kw3221k..',
+      'k32211kkk',
+      '.kkTkkggk',
+      '..kTkgmdk',
+      '..kkkkkkk'
+    ],
+    iconSkier: [
+      '...kkk...',
+      '..kccck..',
+      '..kpppk..',
+      '.kkooOkk.',
+      'a.koOOk.a',
+      'a..kBk..a',
+      'a.kB.Bk.a',
+      'kkrrrrrkk',
+      '.kkkkkkk.'
+    ],
+    iconBeer: [
+      '.kkkkk...',
+      'kwwswwk..',
+      'kwyYwwkk.',
+      '.kywYuk.k',
+      '.kyYYuk.k',
+      '.kyYYukk.',
+      '.kYYYuk..',
+      '.kaAAak..',
+      '..kkkk...'
+    ],
+
     // Crisp 7x7 directional arrow icons for mobile grab D-pad
     arrowUp: [
       '...w...',
@@ -681,6 +834,42 @@
       'wwwwww.',
       '...ww..',
       '...w...'
+    ],
+    arrowUL: [
+      'wwwww..',
+      'wwww...',
+      'wwww...',
+      'ww.ww..',
+      'w...ww.',
+      '.....w.',
+      '.......'
+    ],
+    arrowUR: [
+      '..wwwww',
+      '...wwww',
+      '...wwww',
+      '..ww.ww',
+      '.ww...w',
+      '.w.....',
+      '.......'
+    ],
+    arrowDL: [
+      '.......',
+      '.....w.',
+      'w...ww.',
+      'ww.ww..',
+      'wwww...',
+      'wwww...',
+      'wwwww..'
+    ],
+    arrowDR: [
+      '.......',
+      '.w.....',
+      '.ww...w',
+      '..ww.ww',
+      '...wwww',
+      '...wwww',
+      '..wwwww'
     ]
   };
 

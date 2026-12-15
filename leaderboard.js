@@ -142,7 +142,7 @@
     const distance = Math.max(0, Math.min(250000, Math.floor(Number(payload.distance) || 0)));
     const flips = Math.max(0, Math.min(5000, Math.floor(Number(payload.flips) || 0)));
     const grabs = Math.max(0, Math.min(5000, Math.floor(Number(payload.grabs) || 0)));
-    const maxCombo = Math.max(1, Math.min(5, Math.floor(Number(payload.maxCombo) || 1)));
+    const maxCombo = Math.max(1, Math.min(10, Math.floor(Number(payload.maxCombo) || 1)));
 
     savePlayerName(cleanName);
 
@@ -233,6 +233,9 @@
       if (e.target === ui.modal) closeModal();
     });
 
+    global.addEventListener('resize', positionSubmitBar);
+    global.addEventListener('orientationchange', positionSubmitBar);
+
     global.addEventListener('keydown', function (e) {
       if (modalOpen && e.key === 'Escape') {
         e.preventDefault();
@@ -241,12 +244,49 @@
     });
   }
 
+  /**
+   * Aligns the leaderboard submit panel directly underneath the canvas Game Over stats frame
+   * (virtual coordinates x=52..268, y=126..151 inside the 320x180 playfield).
+   */
+  function positionSubmitBar() {
+    if (!ui.submitBar || ui.submitBar.classList.contains('hidden')) return;
+    const canvas = document.getElementById('game');
+    if (!canvas) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const canvasAspect = 320 / 180;
+    const rectAspect = rect.width / rect.height;
+
+    let renderW, renderH, offsetX, offsetY;
+    if (rectAspect > canvasAspect) {
+      renderH = rect.height;
+      renderW = renderH * canvasAspect;
+      offsetX = (rect.width - renderW) * 0.5;
+      offsetY = 0;
+    } else {
+      renderW = rect.width;
+      renderH = renderW / canvasAspect;
+      offsetX = 0;
+      offsetY = (rect.height - renderH) * 0.5;
+    }
+
+    const scale = renderW / 320;
+    const boxLeft = rect.left + offsetX + 52 * scale;
+    const boxTop = rect.top + offsetY + 125 * scale;
+    const boxWidth = 216 * scale;
+
+    ui.submitBar.style.left = Math.round(boxLeft) + 'px';
+    ui.submitBar.style.top = Math.round(boxTop) + 'px';
+    ui.submitBar.style.width = Math.round(boxWidth) + 'px';
+    ui.submitBar.style.setProperty('--px', Math.max(1.5, scale).toFixed(2) + 'px');
+  }
+
   async function handleSubmitClick() {
     if (!currentRunStats || alreadySubmittedRun) return;
     const rawName = ui.nameInput.value;
     const clean = sanitizeName(rawName);
     if (!clean) {
-      ui.submitMsg.textContent = 'Zadej přezdívku!';
+      ui.submitMsg.textContent = 'ZADEJ PŘEZDÍVKU!';
       ui.submitMsg.className = 'lb-msg error';
       ui.nameInput.focus();
       return;
@@ -255,6 +295,7 @@
     ui.submitBtn.disabled = true;
     ui.submitBtn.textContent = 'UKLÁDÁM…';
     ui.submitMsg.textContent = '';
+    ui.submitMsg.className = 'lb-msg hidden';
 
     try {
       const res = await submitScore({
@@ -268,13 +309,13 @@
       alreadySubmittedRun = true;
       lastSubmittedId = res.id;
       ui.submitBtn.textContent = '✓ ULOŽENO';
-      ui.submitMsg.textContent = res.online ? 'Zapsáno do online TOP 10!' : 'Uloženo lokálně (offline).';
+      ui.submitMsg.textContent = res.online ? 'ZAPSÁNO DO ONLINE TOP 10!' : 'ULOŽENO LOKÁLNĚ (OFFLINE)';
       ui.submitMsg.className = 'lb-msg ok';
       await openModal();
     } catch (err) {
       ui.submitBtn.disabled = false;
-      ui.submitBtn.textContent = 'ULOŽIT SKÓRE';
-      ui.submitMsg.textContent = err.message || 'Chyba při ukládání.';
+      ui.submitBtn.textContent = 'ULOŽIT';
+      ui.submitMsg.textContent = err.message || 'CHYBA PŘI UKLÁDÁNÍ';
       ui.submitMsg.className = 'lb-msg error';
     }
   }
@@ -285,13 +326,14 @@
     currentRunStats = stats;
     alreadySubmittedRun = false;
     ui.submitBtn.disabled = false;
-    ui.submitBtn.textContent = 'ULOŽIT SKÓRE';
+    ui.submitBtn.textContent = 'ULOŽIT';
     ui.submitMsg.textContent = '';
-    ui.submitMsg.className = 'lb-msg';
+    ui.submitMsg.className = 'lb-msg hidden';
     if (!ui.nameInput.value) {
       ui.nameInput.value = loadSavedName();
     }
     ui.submitBar.classList.remove('hidden');
+    positionSubmitBar();
   }
 
   function hideGameOverSubmit() {

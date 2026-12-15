@@ -97,47 +97,50 @@
       "POJIŠTĚNÍ JSI MĚL?"
     ],
     "crashRock": [
-      "PĚKNĚ NA SCHUMACHERA",
-      "KÁMEN ÚRAZU",
-      "60 ÉČEK ZA SERVIS",
-      "GEOLOGICKÝ PRŮZKUM UKONČEN",
-      "ROCK AND HOSPITAL",
-      "TOMU KAMENI JSEM ZACHRÁNIL ŽIVOT"
+      "PĚKNĚ NA SCHUMACHERA!",
+      "KÁMEN ÚRAZU!",
+      "60 ÉČEK ZA SERVIS!",
+      "GEOLOGICKÝ PRŮZKUM UKONČEN!",
+      "ROCK AND HOSPITAL!",
+      "TOMU KAMENI JSEM ZACHRÁNIL ŽIVOT!"
     ],
     "crashHead": [
-      "ZLOMVAZ!",
+      "ZLOMSIVAZ!",
       "DOKOLEČKA DOKOLA, ZEMĚ VOLÁ DEBILA!",
       "PUNK IS DEAD!",
-      "HOMERŮV SPINÁLNÍ VÁLEC NEEDED",
+      "HOMERŮV SPINÁLNÍ VÁLEC NEEDED!",
       "GRACEFUL JAK BOHDALKA!"
     ],
     "crashGrab": [
-      "PRSTY V HAJZLU",
-      "TO PRKNO MUSÍŠ I PUSTIT",
-      "PUSŤ TO PRKNO, MAGORE",
-      "FURT TOLIK EGA A TAK MÁLO ČASU",
-      "TROCHU DOBRÝ, TROCHU NAHOVNO"
+      "PRSTY V HAJZLU!",
+      "TO PRKNO MUSÍŠ I PUSTIT!",
+      "PUSŤ TO PRKNO, MAGORE!",
+      "FURT TOLIK EGA A TAK MÁLO ČASU!",
+      "TROCHU DOBRÝ, TROCHU NAHOVNO!"
     ],
     "crashAvalanche": [
       "SEŠ POMALEJ JAK LYŽAŘ!",
       "ŠKODA, ŽE NEJEDEŠ RYCHLE!",
       "RYCHLEJŠÍ JE I TVOJE BÁBA!",
       "TOMUHLE SES MĚL VYHNOUT!",
-      "CRYSTAL MAIDEN!"
+      "CRYSTAL MAIDEN!",
+      "MRAZIVÝ SMUTEK HLADOVÍ!"
     ],
     "graze": [
       "TĚSNĚ VEDLE!",
       "BACHA NA CHYBU!",
-      "FUUU!",
-      "TRIK NEBO ŠTĚSTÍ?",
+      "FUUU, PAK SI SKOČ NA WILLIEHO!",
+      "TRÍČEK NEBO ŠTĚSTÍČKO?",
       "BOŽE, HOĎ TAM TU SŮL NA NĚKOHO!"
     ],
     "roughLand": [
       "TOS NECHTĚL, ALE UZNÁM TO!",
       "SKETCHY!",
-      "KOTNÍK V HAJZLU!",
+      "KOLENO V HAJZLU!",
       "NEBREČ, TO PŘEŽIJEŠ!",
-      "PŘEŽILS TO JE OMYLEM!"
+      "PŘEŽILS TO JEN OMYLEM!",
+      "ZEJTRA BUDEŠ KULHAT!",
+      "VEČER TO VEM DO SERVISU!"
     ],
     "comboHype": [
       "STŘÍKEEEEJ!",
@@ -146,7 +149,9 @@
       "NEHORÁZNEJ DIKTÁT!",
       "HODNĚ VYSOKO MÍŘÍŠ!",
       "UNSTOPPABLE!",
-      "ROZDÁVÁŠ JAK LADY DEE!"
+      "ROZDÁVÁŠ JAK LADY DEE!",
+      "ZA KRÁLE LICHŮ!",
+      "ZEJTRA VOLÁ REDBULL!"
     ],
     "staleTrick": [
       "NUDA JAK ULICE!",
@@ -160,10 +165,11 @@
       "FULL SEND!",
       "TAK TO JE MOC!",
       "SEJMI LYŽAŘE!",
-      "2 SEKUNDY SLÁVY!"
+      "2 SEKUNDY SLÁVY!",
+      "VYSOKO MÍŘÍŠ!"
     ],
     "energyBoost": [
-      "TURBO MODE!",
+      "PIVO, PIVKO, PIVÍČKO, PIVO!",
       "PLNEJ KOTEL!",
       "JEDINĚ BUDVAR!",
       "PER TO DO MĚ, AŤ JE PO MĚ!",
@@ -171,16 +177,17 @@
     ],
     "skierHit": [
       "TADY VIDIM VELKÝ ŠPATNÝ!",
-      "BYLA TO LYŽAŘOVA CHYBA!",
+      "ZA TO MOHL LYŽAŘ!",
       "FUJ, LAŽAŘ!",
       "HRANOLKÁŘ TĚ SEJMUL!",
-      "KLASICKEJ LYŽAŘ!"
+      "KLASICKEJ LYŽAŘ!",
+      "JEŠTĚŽE SE NIKOMU NIC NESTALO!"
     ],
     "skierTap": [
       "TADY MÁŠ TY SVÝ PROCENTA!",
       "JE TO REBEL!",
-      "NEPŘEPÍNEJTE KANELA!",
-      "BĚDA JAK MAM ŠKRÁBLÝ PRKNO!",
+      "KONČNĚ BYL K NĚČEMU!",
+      "BĚDA, JAK MAM ŠKRÁBLÝ PRKNO!",
       "LYŽAŘ--"
     ]
   };

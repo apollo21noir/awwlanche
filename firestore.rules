@@ -21,7 +21,7 @@ rules_version = '2';
 //   - distance: int (required, 0..250000) - distance traveled in meters
 //   - flips: int (required, 0..5000) - total flips landed
 //   - grabs: int (required, 0..5000) - total grabs landed
-//   - maxCombo: int (required, 1..5) - highest combo multiplier reached
+//   - maxCombo: int (required, 1..10) - highest combo multiplier reached
 //   - createdAt: timestamp (required, must equal request.time via serverTimestamp())
 //
 // All other collections and subcollections are explicitly denied.
@@ -86,7 +86,7 @@ service cloud.firestore {
         isValidIntRange(data.distance, 0, 250000) &&
         isValidIntRange(data.flips, 0, 5000) &&
         isValidIntRange(data.grabs, 0, 5000) &&
-        isValidIntRange(data.maxCombo, 1, 5) &&
+        isValidIntRange(data.maxCombo, 1, 10) &&
         isServerTimestamp(data.createdAt);
     }
 

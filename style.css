@@ -45,76 +45,88 @@ body {
   display: none !important;
 }
 
-/* Game Over Score Submit Bar */
+/* Game Over Leaderboard Panel — docked directly beneath the Game Over stats frame */
 .lb-submit-bar {
   position: fixed;
-  bottom: max(12px, env(safe-area-inset-bottom));
-  left: 50%;
-  transform: translateX(-50%);
   z-index: 20;
+  --px: 3px;
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
+  flex-direction: column;
   justify-content: center;
-  gap: 8px;
-  padding: 8px 12px;
-  background: rgba(13, 25, 46, 0.94);
-  border: 2px solid #8db9dc;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65);
-  max-width: calc(100vw - 20px);
+  gap: calc(var(--px) * 1.2);
+  padding: calc(var(--px) * 2.4) calc(var(--px) * 3.2);
+  background: #122138;
+  border: max(2px, calc(var(--px) * 0.9)) solid #8db9dc;
+  box-shadow: inset 0 0 0 max(2px, calc(var(--px) * 0.8)) #2b4a75;
+}
+
+.lb-submit-row {
+  display: flex;
+  align-items: stretch;
+  gap: calc(var(--px) * 2);
+  width: 100%;
 }
 
 #lb-name-input {
-  width: 168px;
-  padding: 7px 10px;
-  background: #091324;
-  border: 2px solid #355887;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: calc(var(--px) * 1.5) calc(var(--px) * 2.4);
+  background: #0b1629;
+  border: max(1px, calc(var(--px) * 0.65)) solid #2b4a75;
   color: #ffffff;
   font-family: inherit;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: clamp(10px, calc(var(--px) * 3.2), 16px);
+  font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.6px;
+  letter-spacing: 0.8px;
   user-select: text;
   -webkit-user-select: text;
+}
+
+#lb-name-input::placeholder {
+  color: #5c7da8;
 }
 
 #lb-name-input:focus {
   outline: none;
   border-color: #4ef2ff;
+  background: #0d1c33;
 }
 
 .lb-btn {
-  padding: 7px 12px;
-  border: 2px solid #7da7d1;
-  background: #1b3154;
+  padding: calc(var(--px) * 1.5) calc(var(--px) * 3);
+  border: max(1px, calc(var(--px) * 0.65)) solid #7da7d1;
+  background: #1a2f52;
   color: #ffffff;
   font-family: inherit;
-  font-size: 12px;
+  font-size: clamp(10px, calc(var(--px) * 3.0), 15px);
   font-weight: 800;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  white-space: nowrap;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .lb-btn:hover:not(:disabled) {
-  filter: brightness(1.16);
+  filter: brightness(1.18);
 }
 
 .lb-btn:disabled {
-  opacity: 0.65;
+  opacity: 0.72;
   cursor: default;
 }
 
 .lb-btn-gold {
-  background: #d99b1e;
+  background: #25406b;
   border-color: #ffe761;
-  color: #0e1624;
+  color: #ffe761;
 }
 
 .lb-btn-cyan {
-  background: #146e8f;
+  background: #173659;
   border-color: #4ef2ff;
-  color: #ffffff;
+  color: #4ef2ff;
 }
 
 .lb-btn-small {
@@ -123,24 +135,28 @@ body {
 }
 
 .lb-btn-danger {
-  background: #7a1c30;
+  background: #42192b;
   border-color: #ff4d6d;
+  color: #ff8aa0;
 }
 
 .lb-msg {
-  font-size: 11px;
-  font-weight: 700;
+  font-size: clamp(9px, calc(var(--px) * 2.5), 12px);
+  font-weight: 800;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
 }
 
 .lb-msg.ok { color: #a8ff3e; }
 .lb-msg.error { color: #ff6b85; }
 
-/* Leaderboard Modal */
+/* Leaderboard Modal — unified retro pixel-panel aesthetic */
 .lb-modal {
   position: fixed;
   inset: 0;
   z-index: 40;
-  background: rgba(7, 13, 24, 0.78);
+  background: rgba(9, 17, 30, 0.76);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -150,20 +166,21 @@ body {
 
 .lb-card {
   width: 100%;
-  max-width: 520px;
+  max-width: 500px;
   max-height: 86vh;
-  background: #112038;
-  border: 2px solid #8db9dc;
-  box-shadow: 0 0 0 3px #0a1426, 0 18px 48px rgba(0, 0, 0, 0.75);
+  background: #122138;
+  border: 3px solid #8db9dc;
+  box-shadow: inset 0 0 0 3px #2b4a75, 0 18px 48px rgba(0, 0, 0, 0.75);
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  padding: 3px;
 }
 
 .lb-header {
-  padding: 12px 14px;
-  background: #172b4a;
-  border-bottom: 2px solid #2c4a75;
+  padding: 10px 14px;
+  background: #162945;
+  border-bottom: 2px solid #2b4a75;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -171,10 +188,11 @@ body {
 }
 
 .lb-header h2 {
-  font-size: 16px;
+  font-size: 15px;
   color: #ffe761;
-  letter-spacing: 1px;
-  margin-bottom: 3px;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  margin-bottom: 4px;
 }
 
 .lb-header-actions {
@@ -185,26 +203,27 @@ body {
 .lb-badge {
   display: inline-block;
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 800;
   padding: 2px 6px;
   border: 1px solid #4d709e;
   color: #9fd0f5;
-  background: #0d1a2e;
+  background: #0b1629;
+  letter-spacing: 0.5px;
 }
 
 .lb-badge.online {
-  border-color: #4ce38a;
-  color: #7ee787;
+  border-color: #a8ff3e;
+  color: #a8ff3e;
 }
 
 .lb-badge.offline {
-  border-color: #ff9b54;
-  color: #ffbe85;
+  border-color: #ffae5c;
+  color: #ffae5c;
 }
 
 .lb-table-wrap {
   overflow-y: auto;
-  padding: 8px 12px 12px;
+  padding: 8px 14px 12px;
 }
 
 .lb-table {
@@ -212,6 +231,8 @@ body {
   border-collapse: collapse;
   color: #eaf2ff;
   font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
 }
 
 .lb-table th {

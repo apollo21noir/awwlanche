@@ -263,9 +263,34 @@
     playGrabLock(grabCount) {
       if (!this.initialized || this.muted) return;
       const now = this.ctx.currentTime;
-      const base = grabCount > 1 ? 740 : 587.33; // D5 -> F#5 or F#5 -> B5
+      const step = Math.min(Math.max(0, (grabCount || 1) - 1), 5);
+      const base = 523.25 * Math.pow(1.12246, step * 2); // climbs whole tones for 2x, 3x, 4x+ grabs!
       this._playTone(base, now, 0.05, 'square', 0.14);
       this._playTone(base * 1.25, now + 0.045, 0.08, 'triangle', 0.16);
+      if (grabCount >= 3) {
+        this._playTone(base * 1.5, now + 0.09, 0.10, 'square', 0.14);
+      }
+    }
+
+    playComboCashout(mult) {
+      if (!this.initialized || this.muted) return;
+      const now = this.ctx.currentTime;
+      const pitch = Math.pow(1.045, Math.min(Math.max(0, (mult || 1) - 1), 8));
+      const notes = mult >= 4
+        ? [523.25, 659.25, 783.99, 1046.5, 1318.51]
+        : [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((f, idx) => {
+        this._playTone(f * pitch, now + idx * 0.045, 0.11, 'square', 0.15);
+      });
+    }
+
+    playComboBail() {
+      if (!this.initialized || this.muted) return;
+      const now = this.ctx.currentTime;
+      // Classic THPS-style descending combo-lost blip
+      this._playTone(260, now, 0.09, 'sawtooth', 0.16);
+      this._playTone(195, now + 0.08, 0.11, 'sawtooth', 0.15);
+      this._playTone(130, now + 0.16, 0.16, 'sawtooth', 0.14);
     }
 
     playPressLock() {
