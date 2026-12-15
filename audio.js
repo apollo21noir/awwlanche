@@ -332,6 +332,26 @@
       });
     }
 
+    playSkierBonk() {
+      if (!this.initialized || this.muted) return;
+      const now = this.ctx.currentTime;
+      // Playful arcade boing + turbo chirp
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(280, now);
+      osc.frequency.exponentialRampToValueAtTime(760, now + 0.11);
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.14);
+
+      this._playTone(880, now + 0.06, 0.09, 'triangle', 0.16);
+      this._playTone(1174.66, now + 0.11, 0.12, 'square', 0.14);
+    }
+
     playGraze() {
       if (!this.initialized || this.muted) return;
       const now = this.ctx.currentTime;

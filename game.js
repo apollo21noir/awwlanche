@@ -439,16 +439,52 @@
     cam.shakeMag = Math.max(cam.shakeMag, magnitude);
   }
 
-  // --- Floating Text Popups ---
-  function addPopup(worldX, worldY, text, color) {
+  // --- Floating Text Popups & Readable Callout Banners ---
+  function addPopup(worldX, worldY, text, color, isSmallWorld) {
+    if (isSmallWorld) {
+      // Lightweight floating "+100" coin popup in screen-relative space (gentle drift, never buried by avalanche)
+      const sx = clamp(worldX - cam.x, 18, WIDTH - 18);
+      const sy = clamp(worldY - cam.y, 24, HEIGHT - 16);
+      popups.push({
+        x: sx,
+        y: sy,
+        vx: -16,
+        vy: -22,
+        text: text,
+        color: color || '#ffe761',
+        life: 1.05,
+        maxLife: 1.05,
+        fadeWindow: 0.35,
+        isBadge: false
+      });
+      return;
+    }
+
+    // Readable screen-space callout banner in open upper-center sky (never dragged into avalanche!)
+    const startY = 58;
+    // Push existing callout banners neatly upward so simultaneous quotes never overlap
+    let badgeCount = 0;
+    for (let i = popups.length - 1; i >= 0; i--) {
+      if (popups[i].isBadge) {
+        badgeCount++;
+        popups[i].y = Math.min(popups[i].y, startY - badgeCount * 15);
+        if (badgeCount >= 3) {
+          popups[i].life = Math.min(popups[i].life, 0.25);
+        }
+      }
+    }
+
     popups.push({
-      x: worldX,
-      y: worldY,
-      vy: -24,
+      x: WIDTH / 2,
+      y: startY,
+      vx: 0,
+      vy: -14,
       text: text,
       color: color || '#ffe761',
-      life: 1.05,
-      maxLife: 1.05
+      life: 2.05,
+      maxLife: 2.05,
+      fadeWindow: 0.55,
+      isBadge: true
     });
   }
 
@@ -548,11 +584,12 @@
       } else {
         obstaclesSinceRamp++;
         const r = Math.random();
-        if (r < 0.22) kind = 'rockSmall';
-        else if (r < 0.44) kind = 'rockLarge';
-        else if (r < 0.66) kind = 'pineSmall';
-        else if (r < 0.87) kind = 'pineMedium';
-        else kind = 'pineTall';
+        if (r < 0.18) kind = 'rockSmall';
+        else if (r < 0.35) kind = 'rockLarge';
+        else if (r < 0.54) kind = 'pineSmall';
+        else if (r < 0.71) kind = 'pineMedium';
+        else if (r < 0.80) kind = 'pineTall';
+        else kind = 'skier';
       }
 
       const groundY = getTerrainY(x);
@@ -613,6 +650,30 @@
         // Guaranteed safe clear landing zone past the ramp flight arc
         const safeLandingPad = Math.max(78, estimatedSpeed * 0.48);
         nextObstacleX = launchX + flightDist + safeLandingPad + randRange(12, 42);
+      } else if (kind === 'skier') {
+        const isGranny = Math.random() < 0.5;
+        obstacles.push({
+          id: id,
+          type: 'skier',
+          variant: isGranny ? 'granny' : 'skier',
+          sprite: isGranny ? 'granny1' : 'skier1',
+          x: x,
+          y: groundY,
+          w: 16,
+          h: 16,
+          coreW: 10,
+          coreH: 9,
+          grazeH: 9,
+          vx: randRange(24, 36),
+          animTimer: randRange(0, 1),
+          hitState: null, // null | 'crashed' | 'bonked'
+          grazed: false
+        });
+
+        const normalAirTime = (2 * JUMP_IMPULSE) / GRAVITY;
+        const normalJumpDist = estimatedSpeed * normalAirTime;
+        const minSafeGap = Math.max(115, normalJumpDist * 0.85 + estimatedSpeed * 0.36);
+        nextObstacleX = x + minSafeGap + randRange(28, 72);
       } else {
         // Pine trees & snowy rocks with fair lethal core + forgiving top graze zone
         const specs = {
@@ -978,6 +1039,7 @@
 
     // Check collisions with ramps, obstacles, and collectibles
     if (gameState === STATE.PLAYING) {
+      updateSkiers(dt);
       checkObstacles();
       checkCollectibles();
       populateAhead();
@@ -1228,6 +1290,44 @@
     }
   }
 
+  function updateSkiers(dt) {
+    for (let i = 0; i < obstacles.length; i++) {
+      const ob = obstacles[i];
+      if (ob.type !== 'skier' || ob.hitState !== null) continue;
+
+      // Stop sliding forward if close to the next obstacle ahead so skiers never clip into trees/rocks
+      let canSlide = true;
+      for (let j = i + 1; j < obstacles.length; j++) {
+        const ahead = obstacles[j];
+        if (ahead.x > ob.x && ahead.x - ob.x < 34) {
+          canSlide = false;
+          break;
+        }
+      }
+
+      if (canSlide) {
+        ob.x += ob.vx * dt;
+        ob.y = getTerrainY(ob.x);
+        ob.animTimer += dt;
+
+        // Subtle snow puffs behind moving skis
+        if (Math.random() < 0.22 && ob.x > cam.x - 10 && ob.x < cam.x + WIDTH + 10) {
+          particles.push({
+            x: ob.x - 6,
+            y: ob.y - 1,
+            vx: -randRange(6, 16),
+            vy: -randRange(5, 14),
+            life: 0.22,
+            maxLife: 0.22,
+            size: 1,
+            color: '#ffffff',
+            gravity: 90
+          });
+        }
+      }
+    }
+  }
+
   function checkObstacles() {
     // Rider collision capsule center (above board contact point)
     const riderCenterX = player.x;
@@ -1253,6 +1353,54 @@
               addPopup(player.x, player.y - 22, pickQuote('superJump', 'SUPER SKOK!'), '#4ef2ff');
             }
           }
+        }
+        continue;
+      }
+
+      if (ob.type === 'skier') {
+        if (ob.hitState !== null) continue;
+        const halfSkierW = ob.coreW * 0.5 + 3;
+        if (Math.abs(dx) > halfSkierW + 2) continue;
+
+        const obBaseY = ob.y;
+        const obCoreTopY = obBaseY - ob.coreH;
+        const obTapTopY = obBaseY - ob.coreH - ob.grazeH;
+
+        // 1. Tap / bonk the skier from above -> SPEED BOOST + bounce + bonus points!
+        if (riderBottomY > obTapTopY && riderBottomY <= obCoreTopY + 3) {
+          ob.hitState = 'bonked';
+          ob.vx = 0;
+          trickScore += 150;
+          player.boostTimer = Math.max(player.boostTimer, 1.65);
+          player.vx = Math.min(MAX_SPEED + 26, player.vx + 24);
+          avalancheThreat = Math.max(0.04, avalancheThreat - 0.12);
+
+          const groundVy = player.vx * getTerrainSlope(player.x);
+          player.vy = Math.min(player.vy, groundVy - 116);
+          player.grounded = false;
+
+          audio.playSkierBonk();
+          addCameraShake(0.10, 1.8);
+          spawnSparkles(ob.x, obCoreTopY, ['#ffe761', '#4ef2ff', '#ffffff'], 16);
+          addPopup(ob.x, obTapTopY - 12, '+150 ' + pickQuote('skierTap', 'BONK! TURBO!'), '#4ef2ff');
+          continue;
+        }
+
+        // 2. Direct slam into the skier -> slow down & stumble just like a sketchy landing!
+        if (Math.abs(dx) <= halfSkierW && riderBottomY > obCoreTopY + 3 && riderTopY < obBaseY - 1) {
+          ob.hitState = 'crashed';
+          ob.vx = 0;
+          breakCombo();
+          player.stumbleTimer = 0.65;
+          player.vx = Math.max(START_SPEED * 0.78, player.vx - 30);
+          avalancheThreat = Math.min(1.0, avalancheThreat + 0.30);
+
+          audio.playLand(true, 0, false, 1, 0);
+          audio.playGraze();
+          addCameraShake(0.24, 3.4);
+          spawnSnowBurst(ob.x, ob.y - 3, 24, 1.25);
+          spawnSparkles(ob.x, ob.y - 6, ['#ffe761', '#2ce8f5', '#ffffff'], 10);
+          addPopup(ob.x, ob.y - 22, pickQuote('skierHit', 'SRAZIL JSI LYŽAŘE!'), '#ff8c42');
         }
         continue;
       }
@@ -1319,7 +1467,7 @@
           trickScore += 100;
           audio.playCoin();
           spawnSparkles(c.x, c.y, ['#ffe761', '#f5a623', '#ffffff'], 10);
-          addPopup(c.x, c.y - 8, '+100', '#ffe761');
+          addPopup(c.x, c.y - 8, '+100', '#ffe761', true);
         }
       }
     }
@@ -1384,8 +1532,9 @@
         popups.splice(i, 1);
         continue;
       }
+      p.x += (p.vx || 0) * dt;
       p.y += p.vy * dt;
-      p.vy *= Math.pow(0.2, dt);
+      p.vy *= Math.pow(p.isBadge ? 0.14 : 0.2, dt);
     }
   }
 
@@ -1415,11 +1564,13 @@
     drawCollectibles();
     drawPlayer();
     drawParticles();
-    drawPopups();
     drawAvalanche();
     drawSnowfall();
 
     ctx.restore();
+
+    // Draw readable callout popups ABOVE avalanche & snowstorm (un-shaken)
+    drawPopups();
 
     // Crisp un-shaken HUD & overlays
     if (gameState === STATE.TITLE) {
@@ -1607,6 +1758,20 @@
           anchorY: 0.85,
           rotation: slopeAng
         });
+      } else if (ob.type === 'skier') {
+        const slopeAng = getTerrainAngle(ob.x);
+        ctx.fillStyle = 'rgba(52, 86, 124, 0.35)';
+        ctx.fillRect(Math.round(sx - 6), Math.round(sy + 1), 12, 2);
+
+        const prefix = ob.variant === 'granny' ? 'granny' : 'skier';
+        const skierSprite = ob.hitState !== null
+          ? (prefix + 'Crash')
+          : ((Math.floor(ob.animTimer * 6) % 2 === 0) ? (prefix + '1') : (prefix + '2'));
+        global.Sprites.drawSprite(ctx, skierSprite, sx, sy + 1, {
+          anchorX: 0.5,
+          anchorY: ob.hitState !== null ? 0.85 : 0.90,
+          rotation: slopeAng
+        });
       } else {
         // Subtle pixel contact shadow on the snow under each tree/rock
         ctx.fillStyle = 'rgba(72, 108, 148, 0.35)';
@@ -1759,10 +1924,28 @@
   function drawPopups() {
     for (let i = 0; i < popups.length; i++) {
       const p = popups[i];
-      const halfW = Math.ceil(global.PixelFont.measureText(p.text, 1) * 0.5) + 4;
-      const sx = clamp(p.x - cam.x, halfW, WIDTH - halfW);
-      const sy = clamp(p.y - cam.y, 12, HEIGHT - 12);
-      ctx.globalAlpha = clamp(p.life / (p.maxLife * 0.45), 0, 1);
+      const textW = global.PixelFont.measureText(p.text, 1);
+      const halfW = Math.ceil(textW * 0.5) + 6;
+      const sx = Math.round(clamp(p.x, halfW, WIDTH - halfW));
+      const sy = Math.round(clamp(p.y, 12, HEIGHT - 14));
+      const fadeWin = p.fadeWindow || 0.45;
+      ctx.globalAlpha = clamp(p.life / fadeWin, 0, 1);
+
+      if (p.isBadge) {
+        // High-contrast pixel pill so quotes stay crisp over sky, snow, and avalanche
+        const padX = 4;
+        const boxW = textW + padX * 2;
+        const boxH = 12;
+        const bx = Math.round(sx - boxW * 0.5);
+        const by = sy - 4;
+
+        ctx.fillStyle = 'rgba(11, 21, 38, 0.82)';
+        ctx.fillRect(bx, by, boxW, boxH);
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bx + 0.5, by + 0.5, boxW - 1, boxH - 1);
+      }
+
       global.PixelFont.drawText(ctx, p.text, sx, sy, {
         align: 'center',
         color: p.color,
@@ -2026,7 +2209,7 @@
     });
 
     // Subtitle
-    global.PixelFont.drawText(ctx, 'NEKONEČNÝ SNOWBOARDING', WIDTH / 2, 49, {
+    global.PixelFont.drawText(ctx, 'DOWNHILL MAYHEM', WIDTH / 2, 49, {
       align: 'center',
       color: '#4ef2ff',
       scale: 1

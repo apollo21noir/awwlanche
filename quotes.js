@@ -70,8 +70,20 @@
     },
     {
       "id": "energyBoost",
-      "title": "Energetická plechovka",
-      "desc": "Hláška po sebrání plechovky ve vzduchu.",
+      "title": "Půllitr piva (boost)",
+      "desc": "Hláška po sebrání půllitru piva ve vzduchu.",
+      "maxHint": 20
+    },
+    {
+      "id": "skierHit",
+      "title": "Srážka s lyžařem",
+      "desc": "Čelní srážka s lyžařem (zpomalí jako těsný dopad).",
+      "maxHint": 22
+    },
+    {
+      "id": "skierTap",
+      "title": "Ťuknutí o lyžaře (boost)",
+      "desc": "Když o lyžaře jen ťukneš a zrychlí tě to.",
       "maxHint": 20
     }
   ];
@@ -79,9 +91,9 @@
   const DEFAULT_QUOTES = {
     "crashTree": [
       "BUM ROVNOU DO PUSY!",
-      "STROM 1 : TY 0",
+      "STROM 1 : TY 0!",
       "KÁMO, TO BYL SMRK!",
-      "KŮROVEC JE SUROVEC",
+      "KŮROVEC JE SUROVEC!",
       "POJIŠTĚNÍ JSI MĚL?"
     ],
     "crashRock": [
@@ -93,15 +105,15 @@
       "TOMU KAMENI JSEM ZACHRÁNIL ŽIVOT"
     ],
     "crashHead": [
-      "ZLOM VAZ",
-      "DOKOLEČKA DOKOLA, ZEMĚ VOLÁ DEBILA",
-      "PUNK IS DEAD",
+      "ZLOMVAZ!",
+      "DOKOLEČKA DOKOLA, ZEMĚ VOLÁ DEBILA!",
+      "PUNK IS DEAD!",
       "HOMERŮV SPINÁLNÍ VÁLEC NEEDED",
       "GRACEFUL JAK BOHDALKA!"
     ],
     "crashGrab": [
       "PRSTY V HAJZLU",
-      "JE TO GRAB, NE HOLD",
+      "TO PRKNO MUSÍŠ I PUSTIT",
       "PUSŤ TO PRKNO, MAGORE",
       "FURT TOLIK EGA A TAK MÁLO ČASU",
       "TROCHU DOBRÝ, TROCHU NAHOVNO"
@@ -118,7 +130,7 @@
       "BACHA NA CHYBU!",
       "FUUU!",
       "TRIK NEBO ŠTĚSTÍ?",
-      "HOĎ TAM TU SŮL NA NĚKOHO!"
+      "BOŽE, HOĎ TAM TU SŮL NA NĚKOHO!"
     ],
     "roughLand": [
       "TOS NECHTĚL, ALE UZNÁM TO!",
@@ -132,16 +144,16 @@
       "WICKED SICK!",
       "SNOW IS ON FIRE!",
       "NEHORÁZNEJ DIKTÁT!",
-      "KILLING SPREE!",
+      "HODNĚ VYSOKO MÍŘÍŠ!",
       "UNSTOPPABLE!",
       "ROZDÁVÁŠ JAK LADY DEE!"
     ],
     "staleTrick": [
       "NUDA JAK ULICE!",
-      "TROCHU TO OBMĚŇ!",
+      "NEBUĎ JAK PRKNO!",
       "UMÍŠ MÍŇ TRICKŮ NEŽ JÁ!",
       "MAČKEJ JINÝ TLAČÍKA!",
-      "SEŠ NUDNEJ? FATE?"
+      "SEŠ NUDNEJ? FATE? JSI TO TY?"
     ],
     "superJump": [
       "LETÍŠ JAK MAGOR!",
@@ -153,9 +165,23 @@
     "energyBoost": [
       "TURBO MODE!",
       "PLNEJ KOTEL!",
-      "SKORO PIVKO!",
+      "JEDINĚ BUDVAR!",
       "PER TO DO MĚ, AŤ JE PO MĚ!",
-      "NEZASTAVUJ, POSÍLEJ!"
+      "PIŠ TO NA PEJPA!"
+    ],
+    "skierHit": [
+      "TADY VIDIM VELKÝ ŠPATNÝ!",
+      "BYLA TO LYŽAŘOVA CHYBA!",
+      "FUJ, LAŽAŘ!",
+      "HRANOLKÁŘ TĚ SEJMUL!",
+      "KLASICKEJ LYŽAŘ!"
+    ],
+    "skierTap": [
+      "TADY MÁŠ TY SVÝ PROCENTA!",
+      "JE TO REBEL!",
+      "NEPŘEPÍNEJTE KANELA!",
+      "BĚDA JAK MAM ŠKRÁBLÝ PRKNO!",
+      "LYŽAŘ--"
     ]
   };
 

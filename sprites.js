@@ -216,6 +216,118 @@
       '................'
     ],
 
+    // Downhill Skier obstacle (frame 1: poles forward, 16x16)
+    skier1: [
+      '......kkkk......',
+      '.....kyYYyk.....',
+      '.....kppkkK.....',
+      '.....kppppk.....',
+      '....kkeeeeEk....',
+      '...keeewwEEek...',
+      '...kEeeeEEeak...',
+      '....kEEEEk.ak...',
+      '.....kbbk..ak...',
+      '....kbbBbk..ak..',
+      '....kBk.kBk.ak..',
+      '...kBk...kBkk...',
+      '.kkkkkkkkkkkkkk.',
+      'kyYYYYYYYYYYYYyk',
+      '.kkkkkkkkkkkkkk.',
+      '................'
+    ],
+
+    // Downhill Skier obstacle (frame 2: poles pushing back, 16x16)
+    skier2: [
+      '......kkkk......',
+      '.....kyYYyk.....',
+      '.....kppkkK.....',
+      '.....kppppk.....',
+      '....kkeeeeEk....',
+      '...keeewwEEek...',
+      '..kaEEeeEEek....',
+      '..ka.kEEEEk.....',
+      '.ka...kbbk......',
+      '.ka..kbbBbk.....',
+      'ka...kBk.kBk....',
+      'kk..kBk...kBk...',
+      '.kkkkkkkkkkkkkk.',
+      'kyYYYYYYYYYYYYyk',
+      '.kkkkkkkkkkkkkk.',
+      '................'
+    ],
+
+    // Knocked-down Skier yard-sale wipeout (16x12)
+    skierCrash: [
+      '..kk........kk..',
+      '...kyk....kyk...',
+      '....kYk..kYk....',
+      '.....kYkkYk.....',
+      '..kkkkkEek......',
+      '.kyYYykeeEk.....',
+      '.kppkkkeEEbbk...',
+      '..kkoeeEEbbbk...',
+      '...kkkkkkkkkk...',
+      '.wwwwwwwwwwwwww.',
+      '................',
+      '................'
+    ],
+
+    // Granny Skier variant (frame 1: poles forward, red babushka + white bun + wooden skis, 16x16)
+    granny1: [
+      '.....kkkkk......',
+      '....krrrrrk.....',
+      '...kwkrrpcck....',
+      '...kskRppppk....',
+      '....kkRRRpk.....',
+      '...krRrrRRkk....',
+      '...kRRwwRRRak...',
+      '....kRRRRk.ak...',
+      '...kbbBBbbk.ak..',
+      '...kbbBBbbk.ak..',
+      '...kBkk.kBk.ak..',
+      '...kBk...kBkk...',
+      '.kkkkkkkkkkkkkk.',
+      'kttTTTTTTTTTTttk',
+      '.kkkkkkkkkkkkkk.',
+      '................'
+    ],
+
+    // Granny Skier variant (frame 2: poles pushing back, 16x16)
+    granny2: [
+      '.....kkkkk......',
+      '....krrrrrk.....',
+      '...kwkrrpcck....',
+      '...kskRppppk....',
+      '....kkRRRpk.....',
+      '...krRrrRRkk....',
+      '..kaRRwwRRRk....',
+      '..ka.kRRRRk.....',
+      '.ka.kbbBBbbk....',
+      '.ka.kbbBBbbk....',
+      'ka..kBkk.kBk....',
+      'kk..kBk...kBk...',
+      '.kkkkkkkkkkkkkk.',
+      'kttTTTTTTTTTTttk',
+      '.kkkkkkkkkkkkkk.',
+      '................'
+    ],
+
+    // Knocked-down Granny Skier wipeout (16x12)
+    grannyCrash: [
+      '..kk........kk..',
+      '...ktk....ktk...',
+      '....kTk..kTk....',
+      '.....kTkkTk.....',
+      '..kkkkkrrk......',
+      '.krrrrkRRRk.....',
+      '.kwpcckRRbbbk...',
+      '..kkRRRbbbbbk...',
+      '...kkkkkkkkkk...',
+      '.wwwwwwwwwwwwww.',
+      '................',
+      '................'
+    ],
+
     // Small snowy pine tree (15x20)
     pineSmall: [
       '.......w.......',
