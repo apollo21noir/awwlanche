@@ -9,6 +9,47 @@
 <body>
   <main class="stage">
     <canvas id="game" width="320" height="180" aria-label="AWWLANCHE - 2D pixelartová snowboardingová hra"></canvas>
+
+    <!-- Game Over Leaderboard Submission Bar -->
+    <div id="lb-submit-bar" class="lb-submit-bar hidden" aria-label="Uložit skóre do žebříčku">
+      <input id="lb-name-input" type="text" maxlength="16" placeholder="TVOJE PŘEZDÍVKA" autocomplete="nickname">
+      <button id="lb-submit-btn" type="button" class="lb-btn lb-btn-gold">ULOŽIT SKÓRE</button>
+      <button id="lb-open-btn" type="button" class="lb-btn lb-btn-cyan">🏆 TOP 10</button>
+      <span id="lb-submit-msg" class="lb-msg"></span>
+    </div>
+
+    <!-- Online Top 10 Leaderboard Modal -->
+    <div id="lb-modal" class="lb-modal hidden" role="dialog" aria-modal="true" aria-labelledby="lb-modal-title">
+      <div class="lb-card">
+        <div class="lb-header">
+          <div>
+            <h2 id="lb-modal-title">🏆 AWWLANCHE TOP 10</h2>
+            <span id="lb-status-badge" class="lb-badge">NAČÍTÁM…</span>
+          </div>
+          <div class="lb-header-actions">
+            <button id="lb-refresh-btn" type="button" class="lb-btn lb-btn-small" title="Obnovit žebříček">↻</button>
+            <button id="lb-close-btn" type="button" class="lb-btn lb-btn-small lb-btn-danger" title="Zavřít (Esc)">✕</button>
+          </div>
+        </div>
+
+        <div class="lb-table-wrap">
+          <table class="lb-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>JEZDEC</th>
+                <th>SKÓRE</th>
+                <th>DÁLKA</th>
+                <th>COMBO</th>
+              </tr>
+            </thead>
+            <tbody id="lb-table-body">
+              <tr><td colspan="5" class="lb-empty">Načítám…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
   </main>
 
   <script src="font.js"></script>
@@ -16,6 +57,7 @@
   <script src="quotes.js"></script>
   <script src="music.js"></script>
   <script src="audio.js"></script>
+  <script src="leaderboard.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

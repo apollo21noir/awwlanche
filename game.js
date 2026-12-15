@@ -44,6 +44,16 @@
   const MAX_COMBO_MULT = 5;         // max combo multiplier (X1..X5)
   const RECENT_TRICK_WINDOW = 3;    // number of recent tricks checked for repetition decay
 
+  // Beer Mug temporary spin-speed buff (+30% faster backflips for limited time!)
+  const BEER_SPIN_DURATION = 7.5;   // seconds
+  const BEER_SPIN_MULT = 1.30;      // +30% flip rotation speed
+
+  // Experimental Nosepress & Tailpress (Butter/Manual on landing!)
+  const PRESS_WINDOW = 0.15;             // strict 0.15s window after clean landing to initiate press
+  const PRESS_JUMP_MULT = 0.89;          // ~21% lower jump height (0.89^2 ≈ 0.79) out of press
+  const PRESS_JUMP_PENALTY_GRACE = 0.18; // brief recovery so releasing 1 frame before jump still has lower pop
+  const PRESS_PTS_PER_SEC = 160;         // continuous style points/sec while holding press
+
   // LocalStorage keys
   const HIGHSCORE_KEY = 'lavina_snowboard_highscore_v1';
   const MOBILE_CTRL_KEY = 'awwlanche_mobile_controls_v1';
@@ -51,7 +61,8 @@
   // UI button hitboxes in 320x180 virtual pixels
   const MUTE_BTN = { x: WIDTH - 20, y: 5, w: 15, h: 13 };
   const PHONE_BTN = { x: WIDTH - 37, y: 5, w: 14, h: 13 };
-  const TRACK_BTN = { x: WIDTH - 118, y: 5, w: 78, h: 13 };
+  const BOARD_BTN = { x: WIDTH - 54, y: 5, w: 14, h: 13 };
+  const TRACK_BTN = { x: WIDTH - 135, y: 5, w: 78, h: 13 };
 
   // On-screen mobile touch controls (bottom-left grab D-pad + bottom-right jump/flip pad)
   const MOBILE_GRAB_BTNS = [
@@ -227,12 +238,23 @@
   const input = {
     holding: false,
     justPressed: false,
+    justPressedGrab: null,     // Freshly pressed ArrowLeft/ArrowRight this frame (for strict 0.15s press window)
     holdDuration: 0,
     spaceHeld: false,
     actionPointers: new Set(),
     keyGrabStack: [],          // Active keyboard arrow keys in press order
     touchGrabPointers: new Map() // pointerId -> Arrow key code
   };
+
+  function isPressKeyHeld(code) {
+    if (!code) return false;
+    if (input.keyGrabStack.indexOf(code) !== -1) return true;
+    let found = false;
+    input.touchGrabPointers.forEach(function (val) {
+      if (val === code) found = true;
+    });
+    return found;
+  }
 
   function syncActionHolding() {
     input.holding = input.spaceHeld || input.actionPointers.size > 0;
@@ -278,6 +300,15 @@
     lastTrickKey: '',
     sameTrickStreak: 0,
     lastStaleLevel: 0,
+    // Nosepress / Tailpress state
+    pressWindowTimer: 0,
+    activePress: null,       // null | 'tail' | 'nose'
+    pressKey: null,          // 'ArrowLeft' | 'ArrowRight'
+    pressTime: 0,
+    pressScoreBank: 0,
+    pressScoreAwarded: 0,
+    pressJumpPenaltyTimer: 0,
+    beerSpinTimer: 0,
     boostTimer: 0,
     stumbleTimer: 0,
     animTimer: 0,
@@ -358,6 +389,14 @@
     player.lastTrickKey = '';
     player.sameTrickStreak = 0;
     player.lastStaleLevel = 0;
+    player.pressWindowTimer = 0;
+    player.activePress = null;
+    player.pressKey = null;
+    player.pressTime = 0;
+    player.pressScoreBank = 0;
+    player.pressScoreAwarded = 0;
+    player.pressJumpPenaltyTimer = 0;
+    player.beerSpinTimer = 0;
     player.boostTimer = 0;
     player.stumbleTimer = 0;
     player.animTimer = 0;
@@ -400,6 +439,9 @@
   function startGame() {
     audio.unlock();
     if (global.Quotes && global.Quotes.reload) global.Quotes.reload();
+    if (global.Leaderboard && global.Leaderboard.hideGameOverSubmit) {
+      global.Leaderboard.hideGameOverSubmit();
+    }
     resetWorld(false);
     gameState = STATE.PLAYING;
     input.justPressed = false;
@@ -431,6 +473,16 @@
       highScore = totalScore;
       newRecordFlag = true;
       saveHighScore(highScore);
+    }
+
+    if (totalScore > 0 && global.Leaderboard && global.Leaderboard.showGameOverSubmit) {
+      global.Leaderboard.showGameOverSubmit({
+        score: totalScore,
+        distance: Math.floor(distanceMeters),
+        flips: flipsLanded,
+        grabs: grabsLanded,
+        maxCombo: maxCombo
+      });
     }
   }
 
@@ -796,6 +848,7 @@
     if (gameState === STATE.TITLE) {
       updateTitleDemo(dt);
       audio.updateContinuous(false, false, 0, 0);
+      input.justPressedGrab = null;
       return;
     }
 
@@ -811,12 +864,14 @@
         startGame();
       }
       input.justPressed = false;
+      input.justPressedGrab = null;
       return;
     }
 
     // --- PLAYING STATE ---
     updatePlaying(dt);
     input.justPressed = false;
+    input.justPressedGrab = null;
   }
 
   function updateTitleDemo(dt) {
@@ -867,6 +922,9 @@
       player.boostTimer = Math.max(0, player.boostTimer - dt);
       targetSpeed += 34;
     }
+    if (player.beerSpinTimer > 0) {
+      player.beerSpinTimer = Math.max(0, player.beerSpinTimer - dt);
+    }
     if (player.stumbleTimer > 0) {
       player.stumbleTimer = Math.max(0, player.stumbleTimer - dt);
       targetSpeed -= 24;
@@ -883,9 +941,14 @@
       player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
     }
 
-    // Execute Jump if buffered and grounded/coyote
+    // Execute Jump if buffered and grounded/coyote (20% lower jump height out of Nosepress/Tailpress!)
     if (player.jumpBufferTimer > 0 && player.coyoteTimer > 0) {
-      executeJump(JUMP_IMPULSE, false);
+      const penalized = (player.activePress !== null) || (player.pressJumpPenaltyTimer > 0);
+      if (player.activePress) {
+        endPress(true);
+      }
+      const impulse = penalized ? JUMP_IMPULSE * PRESS_JUMP_MULT : JUMP_IMPULSE;
+      executeJump(impulse, false);
     }
 
     // Move player
@@ -911,8 +974,65 @@
       // Clean riding slowly pushes the avalanche back
       avalancheThreat = Math.max(0.05, avalancheThreat - 0.036 * dt);
 
-      // Drain combo chain timer only while riding on snow (paused while airborne)
-      if (player.comboTimer > 0) {
+      // Update press window & jump penalty timers
+      if (player.pressWindowTimer > 0) {
+        player.pressWindowTimer = Math.max(0, player.pressWindowTimer - dt);
+      }
+      if (player.pressJumpPenaltyTimer > 0) {
+        player.pressJumpPenaltyTimer = Math.max(0, player.pressJumpPenaltyTimer - dt);
+      }
+
+      // Trigger Tailpress (Left) or Nosepress (Right) ONLY on fresh press inside the 0.15s landing window!
+      if (!player.activePress && player.pressWindowTimer > 0) {
+        if (input.justPressedGrab === 'ArrowLeft' || input.justPressedGrab === 'ArrowRight') {
+          player.activePress = input.justPressedGrab === 'ArrowLeft' ? 'tail' : 'nose';
+          player.pressKey = input.justPressedGrab;
+          player.pressWindowTimer = 0;
+          player.pressTime = 0;
+          player.pressScoreBank = 0;
+          player.pressScoreAwarded = 0;
+          audio.playPressLock();
+          spawnSnowBurst(player.x, groundY, 10, 0.75);
+          spawnSparkles(player.x, groundY - 4, [player.activePress === 'tail' ? '#a8ff3e' : '#ffae42', '#ffffff'], 8);
+        }
+      }
+
+      // Sustain active Nosepress / Tailpress while key/touch stays held
+      if (player.activePress) {
+        if (isPressKeyHeld(player.pressKey)) {
+          player.pressTime += dt;
+          const styleRate = PRESS_PTS_PER_SEC * (1 + (player.comboMult - 1) * 0.35);
+          player.pressScoreBank += styleRate * dt;
+          const wholePts = Math.floor(player.pressScoreBank);
+          if (wholePts > player.pressScoreAwarded) {
+            trickScore += (wholePts - player.pressScoreAwarded);
+            player.pressScoreAwarded = wholePts;
+          }
+
+          // Extra edgy snow spray + style sparks while pressing
+          if (Math.random() < 0.75) {
+            spawnCarveSnow(player.x, player.y, player.vx * 1.3);
+          }
+          if (Math.random() < 0.35) {
+            particles.push({
+              x: player.x + (player.activePress === 'nose' ? 5 : -5),
+              y: player.y - 2,
+              vx: -player.vx * 0.25 + randRange(-12, 12),
+              vy: -randRange(14, 32),
+              life: 0.26,
+              maxLife: 0.26,
+              size: 1,
+              color: player.activePress === 'tail' ? '#a8ff3e' : '#ffae42',
+              gravity: 110
+            });
+          }
+        } else {
+          endPress(true);
+        }
+      }
+
+      // Drain combo chain timer while grounded (PAUSED while holding a clean Nosepress/Tailpress!)
+      if (player.comboTimer > 0 && !player.activePress) {
         player.comboTimer = Math.max(0, player.comboTimer - dt);
         if (player.comboTimer === 0) {
           player.comboMult = 1;
@@ -982,24 +1102,29 @@
 
       if (wantsSpin) {
         player.spinning = true;
-        // Grabbing during a backflip tucks tighter -> faster rotation (harder to time!)
-        const targetSpinSpeed = player.activeGrab ? FLIP_SPEED * GRAB_SPIN_MULT : FLIP_SPEED;
+        // Grabbing tucks tighter (+18%) and Beer Buff speeds up spin (+30%) for extra flips!
+        let spinMult = 1.0;
+        if (player.activeGrab) spinMult *= GRAB_SPIN_MULT;
+        if (player.beerSpinTimer > 0) spinMult *= BEER_SPIN_MULT;
+        const targetSpinSpeed = FLIP_SPEED * spinMult;
         player.angVel = lerp(player.angVel, targetSpinSpeed, clamp(dt * 20, 0, 1));
         const deltaSpin = player.angVel * dt;
         player.angle += deltaSpin;
         player.totalSpin += Math.abs(deltaSpin);
 
-        // Emit subtle sparkle trail during spin
-        if (Math.random() < 0.55) {
+        // Emit sparkle trail during spin (richer golden foam trail while beer spin buff is active!)
+        if (Math.random() < (player.beerSpinTimer > 0 ? 0.85 : 0.55)) {
           particles.push({
-            x: player.x + randRange(-4, 4),
-            y: player.y - 6 + randRange(-4, 4),
-            vx: -player.vx * 0.15 + randRange(-12, 12),
-            vy: randRange(-12, 12),
-            life: 0.24,
-            maxLife: 0.24,
-            size: 1,
-            color: Math.random() < 0.5 ? '#ffe761' : '#ffffff',
+            x: player.x + randRange(-5, 5),
+            y: player.y - 6 + randRange(-5, 5),
+            vx: -player.vx * 0.15 + randRange(-14, 14),
+            vy: randRange(-14, 14),
+            life: player.beerSpinTimer > 0 ? 0.30 : 0.24,
+            maxLife: 0.30,
+            size: (player.beerSpinTimer > 0 && Math.random() < 0.45) ? 2 : 1,
+            color: player.beerSpinTimer > 0
+              ? (Math.random() < 0.6 ? '#ffe761' : '#f5a623')
+              : (Math.random() < 0.5 ? '#ffe761' : '#ffffff'),
             gravity: 20
           });
         }
@@ -1076,7 +1201,26 @@
 
     // Update continuous Web Audio loops (snow hiss & avalanche rumble)
     const speedRatio = clamp((player.vx - START_SPEED) / (MAX_SPEED - START_SPEED), 0, 1);
-    audio.updateContinuous(true, player.grounded, speedRatio, avalancheDisplay);
+    audio.updateContinuous(true, player.grounded, speedRatio, avalancheDisplay, player.activePress !== null);
+  }
+
+  function endPress(announce) {
+    if (!player.activePress) return;
+    const type = player.activePress;
+    const pts = player.pressScoreAwarded;
+    const held = player.pressTime;
+
+    player.activePress = null;
+    player.pressKey = null;
+    player.pressTime = 0;
+    player.pressScoreBank = 0;
+    player.pressScoreAwarded = 0;
+    player.pressJumpPenaltyTimer = PRESS_JUMP_PENALTY_GRACE;
+
+    if (announce && held >= 0.18 && pts >= 25) {
+      const label = '+' + pts + (type === 'nose' ? ' NOSEPRESS!' : ' TAILPRESS!');
+      addPopup(player.x, player.y - 24, label, type === 'nose' ? '#ffae42' : '#a8ff3e');
+    }
   }
 
   function buildTrickSignature(flips, grabs) {
@@ -1157,6 +1301,8 @@
     player.angle = slopeAngle;
     player.angVel = 0;
     player.spinning = false;
+    // Open the strict 0.15s window to lock into Tailpress (Left) or Nosepress (Right)
+    player.pressWindowTimer = PRESS_WINDOW;
 
     const grabCount = airGrabsSnapshot.length;
     const hadGrab = grabCount > 0;
@@ -1345,6 +1491,7 @@
           const heightAboveGround = ob.y - riderBottomY;
           if (heightAboveGround <= 10 && player.vy >= player.vx * getTerrainSlope(player.x) - 40) {
             player.lastRampId = ob.id;
+            if (player.activePress) endPress(true);
             const isSuper = player.jumpBufferTimer > 0 || input.holding;
             const impulse = isSuper ? RAMP_SUPER_IMPULSE : RAMP_IMPULSE;
             executeJump(impulse, true);
@@ -1390,6 +1537,7 @@
         if (Math.abs(dx) <= halfSkierW && riderBottomY > obCoreTopY + 3 && riderTopY < obBaseY - 1) {
           ob.hitState = 'crashed';
           ob.vx = 0;
+          if (player.activePress) endPress(false);
           breakCombo();
           player.stumbleTimer = 0.65;
           player.vx = Math.max(START_SPEED * 0.78, player.vx - 30);
@@ -1459,6 +1607,7 @@
         if (c.type === 'energyCan') {
           trickScore += 250;
           player.boostTimer = Math.max(player.boostTimer, 1.8);
+          player.beerSpinTimer = BEER_SPIN_DURATION;
           avalancheThreat = Math.max(0.04, avalancheThreat - 0.16);
           audio.playEnergyCan();
           spawnSparkles(c.x, c.y, ['#ffe761', '#f5a623', '#ffffff'], 14);
@@ -1585,6 +1734,7 @@
     }
 
     drawTrackButton();
+    drawBoardButton();
     drawPhoneButton();
     drawMuteButton();
   }
@@ -1839,6 +1989,8 @@
       } else {
         spriteName = player.spinning ? 'riderSpin' : 'riderJump';
       }
+    } else if (player.activePress) {
+      spriteName = player.activePress === 'tail' ? 'riderTailPress' : 'riderNosePress';
     } else {
       spriteName = (Math.floor(player.animTimer * 9) % 2 === 0) ? 'riderRide1' : 'riderRide2';
     }
@@ -1869,6 +2021,16 @@
         anchorX: 0.5,
         anchorY: 0.90,
         rotation: player.angle
+      });
+    }
+
+    // Grounded live Nosepress / Tailpress style readout above rider
+    if (gameState === STATE.PLAYING && player.grounded && player.activePress) {
+      const pressText = (player.activePress === 'tail' ? 'TAILPRESS +' : 'NOSEPRESS +') + player.pressScoreAwarded;
+      global.PixelFont.drawText(ctx, pressText, sx, sy - 24, {
+        align: 'center',
+        color: player.activePress === 'tail' ? '#a8ff3e' : '#ffae42',
+        scale: 1
       });
     }
 
@@ -2030,6 +2192,20 @@
     });
   }
 
+  function drawBoardButton() {
+    const b = BOARD_BTN;
+    ctx.fillStyle = 'rgba(13, 24, 43, 0.72)';
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.strokeStyle = '#ffe761';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
+
+    global.Sprites.drawSprite(ctx, 'trophy', b.x + 7, b.y + 6.5, {
+      anchorX: 0.5,
+      anchorY: 0.5
+    });
+  }
+
   function drawPhoneButton() {
     const b = PHONE_BTN;
     ctx.fillStyle = mobileControlsEnabled ? 'rgba(24, 62, 96, 0.85)' : 'rgba(13, 24, 43, 0.72)';
@@ -2048,19 +2224,21 @@
   function drawMobileControls(alphaScale) {
     const activeGrabCode = getHeldGrabKey();
     const inAir = gameState === STATE.PLAYING && !player.grounded;
+    const pressReady = gameState === STATE.PLAYING && player.grounded && (player.pressWindowTimer > 0 || player.activePress !== null);
     const baseGrabAlpha = (inAir ? 0.86 : 0.48) * (alphaScale || 1);
 
-    // 1. Bottom-left 4-way Grab D-Pad
+    // 1. Bottom-left 4-way Grab / Press D-Pad
     ctx.save();
     for (let i = 0; i < MOBILE_GRAB_BTNS.length; i++) {
       const btn = MOBILE_GRAB_BTNS[i];
       const isPressed = activeGrabCode === btn.code;
+      const isPressBtn = pressReady && (btn.code === 'ArrowLeft' || btn.code === 'ArrowRight');
 
-      ctx.globalAlpha = isPressed ? 0.96 : baseGrabAlpha;
+      ctx.globalAlpha = isPressed ? 0.96 : (isPressBtn ? 0.84 * (alphaScale || 1) : baseGrabAlpha);
       ctx.fillStyle = isPressed ? 'rgba(32, 74, 118, 0.92)' : 'rgba(11, 21, 38, 0.72)';
       ctx.fillRect(btn.x, btn.y, btn.w, btn.h);
 
-      ctx.strokeStyle = isPressed ? btn.color : (inAir ? btn.color : '#688cb3');
+      ctx.strokeStyle = isPressed ? btn.color : ((inAir || isPressBtn) ? btn.color : '#688cb3');
       ctx.lineWidth = 1;
       ctx.strokeRect(btn.x + 0.5, btn.y + 0.5, btn.w - 1, btn.h - 1);
 
@@ -2180,6 +2358,39 @@
       ctx.fillRect(cx + 4, cy + 12, barW, 3);
       ctx.fillStyle = accent;
       ctx.fillRect(cx + 4, cy + 12, Math.round(barW * ratio), 3);
+    }
+
+    // Beer Spin Boost HUD indicator (+30% flip speed countdown, stacked cleanly below Combo)
+    if (player.beerSpinTimer > 0) {
+      const blinkingLow = player.beerSpinTimer < 1.5 && Math.floor(globalTime * 10) % 2 === 0;
+      const bx = WIDTH - 103;
+      const by = player.comboTimer > 0 ? 42 : 21;
+      const bw = 98;
+      const bh = 18;
+
+      ctx.fillStyle = 'rgba(11, 21, 38, 0.72)';
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeStyle = blinkingLow ? '#ff8c42' : '#ffe761';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+
+      global.Sprites.drawSprite(ctx, 'energyCan', bx + 9, by + 9, {
+        anchorX: 0.5,
+        anchorY: 0.5,
+        scale: 0.75
+      });
+
+      global.PixelFont.drawText(ctx, 'SPIN +30%', bx + 18, by + 4, {
+        color: blinkingLow ? '#ff8c42' : '#ffe761',
+        scale: 1
+      });
+
+      const barW = bw - 22;
+      const ratio = clamp(player.beerSpinTimer / BEER_SPIN_DURATION, 0, 1);
+      ctx.fillStyle = '#1b2c47';
+      ctx.fillRect(bx + 18, by + 12, barW, 3);
+      ctx.fillStyle = blinkingLow ? '#ff8c42' : '#f5a623';
+      ctx.fillRect(bx + 18, by + 12, Math.round(barW * ratio), 3);
     }
 
     // Avalanche danger alert if storm is surging close
@@ -2366,8 +2577,16 @@
     return isPointInRect(vx, vy, PHONE_BTN, 2);
   }
 
+  function isPointInBoard(vx, vy) {
+    return isPointInRect(vx, vy, BOARD_BTN, 2);
+  }
+
   function isPointInTrack(vx, vy) {
     return isPointInRect(vx, vy, TRACK_BTN, 2);
+  }
+
+  function isLeaderboardBlocking() {
+    return Boolean(global.Leaderboard && global.Leaderboard.isOverlayBlockingInput && global.Leaderboard.isOverlayBlockingInput());
   }
 
   function hitTestMobileGrab(vx, vy) {
@@ -2404,6 +2623,7 @@
   }
 
   global.addEventListener('keydown', function (e) {
+    if (isLeaderboardBlocking()) return;
     if (e.code === 'Space' || e.key === ' ') {
       e.preventDefault();
       if (!e.repeat) {
@@ -2412,6 +2632,9 @@
       }
     } else if (GRABS[e.code]) {
       e.preventDefault();
+      if (!e.repeat) {
+        input.justPressedGrab = e.code;
+      }
       if (input.keyGrabStack.indexOf(e.code) === -1) {
         input.keyGrabStack.push(e.code);
       }
@@ -2439,6 +2662,7 @@
   });
 
   canvas.addEventListener('pointerdown', function (e) {
+    if (isLeaderboardBlocking()) return;
     e.preventDefault();
     const pos = clientToVirtual(e.clientX, e.clientY);
     if (isPointInMute(pos.x, pos.y)) {
@@ -2450,16 +2674,24 @@
       toggleMobileControls();
       return;
     }
+    if (isPointInBoard(pos.x, pos.y)) {
+      audio.unlock();
+      if (global.Leaderboard && global.Leaderboard.openModal) {
+        global.Leaderboard.openModal();
+      }
+      return;
+    }
     if (isPointInTrack(pos.x, pos.y)) {
       switchMusicTrack();
       return;
     }
 
-    // While playing with mobile controls ON, left D-pad controls grabs independently via pointerId
+    // While playing with mobile controls ON, left D-pad controls grabs & presses independently via pointerId
     if (gameState === STATE.PLAYING && mobileControlsEnabled) {
       const grabCode = hitTestMobileGrab(pos.x, pos.y);
       if (grabCode) {
         audio.unlock();
+        input.justPressedGrab = grabCode;
         input.touchGrabPointers.set(e.pointerId, grabCode);
         return;
       }

@@ -177,7 +177,7 @@
       return this.musicMuted;
     }
 
-    updateContinuous(isPlaying, isGrounded, speedRatio, avalancheThreat) {
+    updateContinuous(isPlaying, isGrounded, speedRatio, avalancheThreat, isPressing) {
       if (!this.initialized || !this.ctx) return;
       const now = this.ctx.currentTime;
 
@@ -185,8 +185,8 @@
         this.music.setTempoScale(1.0 + speedRatio * 0.045);
       }
 
-      const targetSnow = isPlaying && isGrounded ? 0.09 + speedRatio * 0.08 : 0;
-      const targetSnowFreq = 1100 + speedRatio * 1200;
+      const targetSnow = isPlaying && isGrounded ? (isPressing ? 0.14 : 0.09) + speedRatio * 0.08 : 0;
+      const targetSnowFreq = (isPressing ? 1650 : 1100) + speedRatio * 1200;
       this.snowGain.gain.setTargetAtTime(targetSnow, now, 0.04);
       this.snowFilter.frequency.setTargetAtTime(targetSnowFreq, now, 0.06);
 
@@ -266,6 +266,15 @@
       const base = grabCount > 1 ? 740 : 587.33; // D5 -> F#5 or F#5 -> B5
       this._playTone(base, now, 0.05, 'square', 0.14);
       this._playTone(base * 1.25, now + 0.045, 0.08, 'triangle', 0.16);
+    }
+
+    playPressLock() {
+      if (!this.initialized || this.muted) return;
+      const now = this.ctx.currentTime;
+      // Snappy retro butter-lock chirp
+      this._playTone(392.0, now, 0.045, 'triangle', 0.16);
+      this._playTone(587.33, now + 0.04, 0.075, 'square', 0.13);
+      this._playNoiseBurst(0.07, 2400, 'highpass', 0.09);
     }
 
     playLand(isRough, flips, hadGrab, comboLevel, staleLevel) {

@@ -200,6 +200,46 @@
       '................'
     ],
 
+    // Tailpress (leaning back over tail, nose lifted high off the snow, 16x16)
+    riderTailPress: [
+      '....kkkk........',
+      '...kKKKKk.......',
+      '...kppcck.......',
+      'rr.kppppk.......',
+      'RRkkkooOk.......',
+      '...kkoooOkk.....',
+      '...koOOoOkk.....',
+      '....kbbBbk...kk.',
+      '...kbb..bbk.klk.',
+      '...kBk...kBkkLk.',
+      '...kBk....kkLlk.',
+      '...kBk...kkLlk..',
+      '..kkkkkkkLLlk...',
+      '.klLLLLLLLkk....',
+      '..kkkkkkkk......',
+      '................'
+    ],
+
+    // Nosepress (leaning forward over nose, tail kicked high into the air, 16x16)
+    riderNosePress: [
+      '........kkkk....',
+      '.......kKKKKk...',
+      '..rr...kppcck...',
+      '.rRRkkkoooOkk...',
+      '....kkoooOOkk...',
+      '.....koOOoOk....',
+      '.kk...kbbBbk....',
+      '.klk.kbb..bbk...',
+      '.kLkkBk...kBk...',
+      '..kLlkk...kBk...',
+      '...kLlkk..kBk...',
+      '....kLLkkkkkkk..',
+      '.....kkLLLLLLlk.',
+      '.......kkkkkkk..',
+      '................',
+      '................'
+    ],
+
     // Snowboarder wiped out in snow
     riderCrash: [
       '..........kk....',
@@ -590,6 +630,19 @@
       'kKKKKKk',
       'kKKgKKk',
       '.kkkkk.'
+    ],
+
+    // Trophy icon (9x9) for Top 10 leaderboard HUD button
+    trophy: [
+      '.kkkkkkk.',
+      'kyywwYYyk',
+      'kkyyYYykk',
+      '.kkyYYyk.',
+      '..kYYuk..',
+      '...kYk...',
+      '..kYYYk..',
+      '.kYYYYuk.',
+      '.kkkkkkk.'
     ],
 
     // Crisp 7x7 directional arrow icons for mobile grab D-pad

@@ -1,0 +1,123 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Project: awwlanche-game (Standard Edition, database: (default))
+// App: AWWLANCHE — public arcade snowboarding game (static GitHub Pages)
+//
+// Collection: /leaderboard/{entryId}
+// Document ID: auto-generated Firestore ID
+// Access Pattern:
+//   - Public unauthenticated reads (single-doc get, bounded list <= 50)
+//   - Public unauthenticated immutable score submissions (create-only)
+//   - Updates and deletes are strictly forbidden
+//   - Contains NO PII (public arcade handle + game run metrics only)
+// Fields (all required, no extraneous fields permitted, immutable):
+//   - name: string (required, 1..16 chars, trimmed, safe printable chars
+//           including ASCII letters, Czech diacritics, digits, space, _ - . !)
+//   - score: int (required, 1..999999) - total run score
+//   - distance: int (required, 0..250000) - distance traveled in meters
+//   - flips: int (required, 0..5000) - total flips landed
+//   - grabs: int (required, 0..5000) - total grabs landed
+//   - maxCombo: int (required, 1..5) - highest combo multiplier reached
+//   - createdAt: timestamp (required, must equal request.time via serverTimestamp())
+//
+// All other collections and subcollections are explicitly denied.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check that the incoming document contains all required fields
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    // Check that the incoming document contains only allowed fields
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    // Check that a value is an integer within [minVal, maxVal]
+    function isValidIntRange(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
+    }
+
+    // Check that a timestamp equals the server request time (serverTimestamp())
+    function isServerTimestamp(val) {
+      return val is timestamp && val == request.time;
+    }
+
+    // Check that a leaderboard player name is trimmed, bounded, and uses only
+    // safe printable characters (letters, Czech diacritics, digits, space, _ - . !)
+    function isValidLeaderboardName(name) {
+      return name is string &&
+        name.size() >= 1 &&
+        name.size() <= 16 &&
+        name.trim() == name &&
+        name.matches('^[A-Za-z0-9ÁČĎÉĚÍŇÓŘŠŤÚŮÝŽáčďéěíňóřšťúůýž _!.-]+$');
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidLeaderboardEntry(data) {
+      let allowedFields = [
+        'name',
+        'score',
+        'distance',
+        'flips',
+        'grabs',
+        'maxCombo',
+        'createdAt'
+      ];
+      return hasRequiredFields(data, allowedFields) &&
+        hasOnlyAllowedFields(data, allowedFields) &&
+        isValidLeaderboardName(data.name) &&
+        isValidIntRange(data.score, 1, 999999) &&
+        isValidIntRange(data.distance, 0, 250000) &&
+        isValidIntRange(data.flips, 0, 5000) &&
+        isValidIntRange(data.grabs, 0, 5000) &&
+        isValidIntRange(data.maxCombo, 1, 5) &&
+        isServerTimestamp(data.createdAt);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Public arcade leaderboard (no sign-in required; immutable entries)
+    match /leaderboard/{entryId} {
+      // Allow reading individual leaderboard entries
+      allow get: if true;
+
+      // Allow bounded leaderboard queries (Top 10/20/50); block unbounded dumps
+      allow list: if request.query.limit != null &&
+        request.query.limit >= 1 &&
+        request.query.limit <= 50;
+
+      // Allow strictly validated score submissions only
+      allow create: if isValidLeaderboardEntry(request.resource.data);
+
+      // Leaderboard entries are immutable once submitted
+      allow update, delete: if false;
+    }
+
+    // ===============================================================
+    // Default Deny
+    // ===============================================================
+
+    // Explicitly deny all access to any other collection or subcollection
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
