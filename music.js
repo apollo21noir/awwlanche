@@ -843,10 +843,10 @@
   };
 
   const TRACK_LIST = [
-    { id: 'custom', label: 'CUSTOM DNB' },
-    { id: 'alpine', label: 'ALPINE DNB' },
-    { id: 'neuro',  label: 'NEURO DNB' },
-    { id: 'liquid', label: 'LIQUID DNB' }
+    { id: 'custom', label: 'CUSTOM' },
+    { id: 'alpine', label: 'ALPINE' },
+    { id: 'neuro',  label: 'NEURO' },
+    { id: 'liquid', label: 'LIQUID' }
   ];
 
   const PRESET_SONGS = {

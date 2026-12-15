@@ -62,7 +62,7 @@
   const MUTE_BTN = { x: WIDTH - 20, y: 5, w: 15, h: 13 };
   const PHONE_BTN = { x: WIDTH - 37, y: 5, w: 14, h: 13 };
   const BOARD_BTN = { x: WIDTH - 54, y: 5, w: 14, h: 13 };
-  const TRACK_BTN = { x: WIDTH - 135, y: 5, w: 78, h: 13 };
+  const TRACK_BTN = { x: WIDTH - 109, y: 5, w: 52, h: 13 };
 
   // On-screen mobile touch controls (bottom-left grab D-pad + bottom-right jump/flip pad)
   const MOBILE_GRAB_BTNS = [

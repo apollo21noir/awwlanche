@@ -131,7 +131,7 @@
       if (global.MusicEngine && global.MusicEngine.getTrackInfo) {
         return global.MusicEngine.getTrackInfo();
       }
-      return { id: 'custom', label: 'CUSTOM DNB' };
+      return { id: 'custom', label: 'CUSTOM' };
     }
 
     cycleTrack() {
